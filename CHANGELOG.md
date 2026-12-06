@@ -7,6 +7,16 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages generiert –
 **nicht von Hand bearbeiten**.
 
+## [Unreleased]
+
+### Added
+
+- **homeassistant**: Widget „Zuhause“ im Stil von Terminliste und Vorhersage mit Sollwert
+
+### Changed
+
+- Gestaltung des Widgets „Zuhause“ in Projektregeln und README
+
 ## [1.0.0] - 2026-12-06
 
 ### Added
