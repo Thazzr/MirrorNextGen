@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   dashboardHomeAssistantQueryKey,
@@ -28,7 +29,7 @@ function ovenValue(o: NonNullable<DashboardHomeAssistant['oven']>): string {
   return o.temperature !== undefined ? `${Math.round(o.temperature)}${NBSP}°C` : 'an'
 }
 
-/** The lines above the rooms, in the fixed order: notices, kitchen, doorbell, hot water. */
+/** The lines above the rooms, in the fixed order: notices, kitchen, doorbell. */
 function rowsOf(data: DashboardHomeAssistant): Row[] {
   // Notices have no value: their text spans name and value.
   const rows: Row[] = data.hints.map((hint, index) => ({
@@ -40,16 +41,6 @@ function rowsOf(data: DashboardHomeAssistant): Row[] {
   if (data.dishwasher) rows.push({ key: 'dishwasher', icon: rowIcons.dishwasher, name: 'Geschirrspüler', value: dishwasherValue(data.dishwasher) })
   if (data.oven) rows.push({ key: 'oven', icon: rowIcons.oven, name: 'Backofen', value: ovenValue(data.oven) })
   if (data.doorbellAt) rows.push({ key: 'doorbell', icon: rowIcons.doorbell, name: 'Geklingelt', value: `um ${clock.format(new Date(data.doorbellAt))}` })
-  if (data.hotWater?.temperature !== undefined) {
-    const ready = data.hotWater.ready
-    rows.push({
-      key: 'hotwater',
-      icon: rowIcons.hotWater,
-      name: 'Warmwasser',
-      value: `${Math.round(data.hotWater.temperature)}${NBSP}°C${ready ? '' : ' · nicht bereit'}`,
-      className: ready ? undefined : 'mirror-home__row--notready',
-    })
-  }
   return rows
 }
 
@@ -73,6 +64,39 @@ function Room({ room }: { room: HomeAssistantRoom }) {
       </span>
       {badge?.text && <span className="mirror-home__room-note">{badge.text}</span>}
     </li>
+  )
+}
+
+// Inner area of the tank symbol that the fill may use.
+const TANK_FILL_HEIGHT = 56
+
+function HotWater({ hotWater }: { hotWater: NonNullable<DashboardHomeAssistant['hotWater']> }) {
+  const clipId = useId()
+  const height = TANK_FILL_HEIGHT * Math.min(1, Math.max(0, hotWater.level ?? 0))
+  return (
+    <div className="mirror-home__hotwater">
+      <svg width="36" height="64" viewBox="0 0 36 64" aria-hidden="true" style={{ flex: 'none' }}>
+        <defs>
+          <clipPath id={clipId}>
+            <rect x="4" y="4" width="28" height="56" rx="10" />
+          </clipPath>
+        </defs>
+        <rect x="1.5" y="1.5" width="33" height="61" rx="13" fill="none" stroke="#9e9e9e" strokeWidth="2" />
+        <rect
+          className={`mirror-home__hotwater-level${hotWater.ready ? '' : ' mirror-home__hotwater-level--warn'}`}
+          x="4"
+          width="28"
+          y={4 + TANK_FILL_HEIGHT - height}
+          height={height}
+          clipPath={`url(#${clipId})`}
+        />
+      </svg>
+      <span className="mirror-home__hotwater-temperature">{`${Math.round(hotWater.temperature as number)}°`}</span>
+      <span className="mirror-home__hotwater-stack">
+        <span className="mirror-home__hotwater-name">Warmwasser</span>
+        <span className={`mirror-home__hotwater-state${hotWater.ready ? '' : ' mirror-home__hotwater-state--warn'}`}>{hotWater.ready ? 'bereit' : 'nicht bereit'}</span>
+      </span>
+    </div>
   )
 }
 
@@ -109,7 +133,8 @@ export function HomeAssistantWidget() {
   const rows = rowsOf(data)
   // Even columns: four rooms as 2 x 2, otherwise three across.
   const columns = data.rooms.length === 4 ? 2 : 3
-  if (rows.length === 0 && data.rooms.length === 0) return null
+  const hotWater = data.hotWater?.temperature !== undefined ? data.hotWater : undefined
+  if (rows.length === 0 && data.rooms.length === 0 && !hotWater) return null
   return (
     <aside className="mirror-home" aria-label="Zuhause">
       <Title />
@@ -146,6 +171,7 @@ export function HomeAssistantWidget() {
           ))}
         </ul>
       )}
+      {hotWater && <HotWater hotWater={hotWater} />}
     </aside>
   )
 }

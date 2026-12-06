@@ -118,6 +118,15 @@ type Room struct {
 	Fault         bool
 }
 
+// HotWaterLevel maps the tank temperature onto 0…1 for a scale that is empty
+// at min and full at max. A scale without range gives 0.
+func HotWaterLevel(temperature float64, min, max int) float64 {
+	if max <= min {
+		return 0
+	}
+	return math.Min(1, math.Max(0, (temperature-float64(min))/float64(max-min)))
+}
+
 // HotWater is the hot water state.
 type HotWater struct {
 	Temperature *float64

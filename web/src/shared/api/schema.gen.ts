@@ -458,7 +458,7 @@ export interface paths {
         get: operations["getHomeAssistantSettings"];
         /**
          * Change the Home Assistant settings
-         * @description Validates and stores the Home Assistant settings. An absent or empty `token` keeps the stored one, `clearToken` deletes it. A new address requires the token to be sent again, so a stored token never goes to another host silently. Invalid values answer 400 with `errors` keyed by field name (`url`, `token`, `entityId`, `refreshSeconds`); nothing is stored then.
+         * @description Validates and stores the Home Assistant settings. An absent or empty `token` keeps the stored one, `clearToken` deletes it. A new address requires the token to be sent again, so a stored token never goes to another host silently. Invalid values answer 400 with `errors` keyed by field name (`url`, `token`, `entityId`, `refreshSeconds`, `hotWaterMin`, `hotWaterMax`); nothing is stored then. An absent `hotWaterMin` or `hotWaterMax` keeps the stored value.
          */
         put: operations["updateHomeAssistantSettings"];
         post?: never;
@@ -1059,6 +1059,10 @@ export interface components {
             displayOffWhenAway: boolean;
             /** @description Seconds between two fetches from Home Assistant. */
             refreshSeconds: number;
+            /** @description Temperature in °C at which the hot water tank is shown empty. */
+            hotWaterMin: number;
+            /** @description Temperature in °C at which the hot water tank is shown full. */
+            hotWaterMax: number;
         };
         /** @description New Home Assistant settings, or the form values of a connection test. */
         HomeAssistantSettingsUpdate: {
@@ -1070,6 +1074,10 @@ export interface components {
             entityId: string;
             displayOffWhenAway: boolean;
             refreshSeconds: number;
+            /** @description Temperature in °C at which the tank is shown empty; absent keeps the stored value. */
+            hotWaterMin?: number;
+            /** @description Temperature in °C at which the tank is shown full; absent keeps the stored value. */
+            hotWaterMax?: number;
         };
         /** @description Outcome of a connection test. */
         HomeAssistantTestResult: {
@@ -1243,6 +1251,11 @@ export interface components {
              * @description Degrees Celsius.
              */
             temperature?: number;
+            /**
+             * Format: double
+             * @description Fill level of the tank after the configured scale; only with `temperature`.
+             */
+            level?: number;
         };
         /** @description Camera settings as the admin UI reads them; the stream address is never included. */
         CameraSettings: {

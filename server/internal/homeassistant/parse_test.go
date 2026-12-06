@@ -386,3 +386,28 @@ func TestParseHeatingPresence(t *testing.T) {
 		})
 	}
 }
+
+func TestHotWaterLevel(t *testing.T) {
+	tests := []struct {
+		name     string
+		temp     float64
+		min, max int
+		want     float64
+	}{
+		{"below min", 10, 20, 60, 0},
+		{"above max", 80, 20, 60, 1},
+		{"middle", 40, 20, 60, 0.5},
+		{"exactly min", 20, 20, 60, 0},
+		{"exactly max", 60, 20, 60, 1},
+		{"quarter", 30, 20, 60, 0.25},
+		{"max equals min", 40, 40, 40, 0},
+		{"max below min", 50, 60, 20, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := HotWaterLevel(tt.temp, tt.min, tt.max); got != tt.want {
+				t.Errorf("HotWaterLevel(%v, %d, %d) = %v, want %v", tt.temp, tt.min, tt.max, got, tt.want)
+			}
+		})
+	}
+}

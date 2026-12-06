@@ -1056,7 +1056,9 @@ type HomeAssistantHint struct {
 
 // HomeAssistantHotWater State of the hot water supply.
 type HomeAssistantHotWater struct {
-	Ready bool `json:"ready"`
+	// Level Fill level of the tank after the configured scale; only with `temperature`.
+	Level *float64 `json:"level,omitempty"`
+	Ready bool     `json:"ready"`
 
 	// Temperature Degrees Celsius.
 	Temperature *float64 `json:"temperature,omitempty"`
@@ -1121,6 +1123,12 @@ type HomeAssistantSettings struct {
 	// HasToken True when an access token is stored.
 	HasToken bool `json:"hasToken"`
 
+	// HotWaterMax Temperature in °C at which the hot water tank is shown full.
+	HotWaterMax int `json:"hotWaterMax"`
+
+	// HotWaterMin Temperature in °C at which the hot water tank is shown empty.
+	HotWaterMin int `json:"hotWaterMin"`
+
 	// RefreshSeconds Seconds between two fetches from Home Assistant.
 	RefreshSeconds int `json:"refreshSeconds"`
 
@@ -1134,7 +1142,13 @@ type HomeAssistantSettingsUpdate struct {
 	ClearToken         *bool  `json:"clearToken,omitempty"`
 	DisplayOffWhenAway bool   `json:"displayOffWhenAway"`
 	EntityId           string `json:"entityId"`
-	RefreshSeconds     int    `json:"refreshSeconds"`
+
+	// HotWaterMax Temperature in °C at which the tank is shown full; absent keeps the stored value.
+	HotWaterMax *int `json:"hotWaterMax,omitempty"`
+
+	// HotWaterMin Temperature in °C at which the tank is shown empty; absent keeps the stored value.
+	HotWaterMin    *int `json:"hotWaterMin,omitempty"`
+	RefreshSeconds int  `json:"refreshSeconds"`
 
 	// Token New access token; absent or empty keeps the stored one.
 	Token *string `json:"token,omitempty"`

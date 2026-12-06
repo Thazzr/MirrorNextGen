@@ -35,6 +35,8 @@ const (
 	haModeMusic
 	// haModeMusicSparse answers one playing item with empty optional texts and no rooms.
 	haModeMusicSparse
+	// haModeHotWaterNoTemperature answers the standard state with hot water that has no temperature.
+	haModeHotWaterNoTemperature
 )
 
 // fakeHA is a fake Home Assistant that answers the sensor request according
@@ -122,6 +124,8 @@ func newFakeHA(t *testing.T) *fakeHA {
 			status, body = http.StatusOK, musicState(f.now(), string(ok))
 		case haModeMusicSparse:
 			status, body = http.StatusOK, []byte(strings.Replace(string(ok), `"attributes": {`, `"attributes": {"musik":[{"zustand":"spielt","kuenstler":"","album":"  ","quelle":null,"titel":"T"}],`, 1))
+		case haModeHotWaterNoTemperature:
+			status, body = http.StatusOK, []byte(strings.Replace(string(ok), `"temperatur": 47, `, "", 1))
 		case haModeVersion2:
 			status, body = http.StatusOK, haFixture(t, "version2.json")
 		default:

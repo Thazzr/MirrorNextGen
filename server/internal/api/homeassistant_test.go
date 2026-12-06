@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"reflect"
 	"strings"
@@ -46,7 +47,7 @@ func TestHomeAssistantSettingsDefaultsAndSecretSemantics(t *testing.T) {
 	e := newTestEnv(t)
 	o := authed(t, e)
 
-	if got := decode[HomeAssistantSettings](t, e.do(http.MethodGet, haPath, nil, o)); got != (HomeAssistantSettings{EntityId: "sensor.spiegel", RefreshSeconds: 30}) {
+	if got := decode[HomeAssistantSettings](t, e.do(http.MethodGet, haPath, nil, o)); got != (HomeAssistantSettings{EntityId: "sensor.spiegel", RefreshSeconds: 30, HotWaterMin: 20, HotWaterMax: 60}) {
 		t.Errorf("defaults = %+v", got)
 	}
 
@@ -56,7 +57,7 @@ func TestHomeAssistantSettingsDefaultsAndSecretSemantics(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT: %d %s", rec.Code, rec.Body)
 	}
-	want := HomeAssistantSettings{Url: e.ha.server.URL, HasToken: true, EntityId: "sensor.haus", DisplayOffWhenAway: true, RefreshSeconds: 60}
+	want := HomeAssistantSettings{Url: e.ha.server.URL, HasToken: true, EntityId: "sensor.haus", DisplayOffWhenAway: true, RefreshSeconds: 60, HotWaterMin: 20, HotWaterMax: 60}
 	if got := decode[HomeAssistantSettings](t, rec); got != want {
 		t.Errorf("PUT answered %+v", got)
 	}
@@ -124,6 +125,9 @@ func TestHomeAssistantSettingsFieldErrors(t *testing.T) {
 		{"entity", func(b *HomeAssistantSettingsUpdate) { b.EntityId = "light.kitchen" }, "entityId"},
 		{"refresh 9", func(b *HomeAssistantSettingsUpdate) { b.RefreshSeconds = 9 }, "refreshSeconds"},
 		{"refresh 301", func(b *HomeAssistantSettingsUpdate) { b.RefreshSeconds = 301 }, "refreshSeconds"},
+		{"hot water min -1", func(b *HomeAssistantSettingsUpdate) { b.HotWaterMin = ptr(-1) }, "hotWaterMin"},
+		{"hot water max 101", func(b *HomeAssistantSettingsUpdate) { b.HotWaterMax = ptr(101) }, "hotWaterMax"},
+		{"hot water max too close", func(b *HomeAssistantSettingsUpdate) { b.HotWaterMin, b.HotWaterMax = ptr(40), ptr(44) }, "hotWaterMax"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -138,6 +142,67 @@ func TestHomeAssistantSettingsFieldErrors(t *testing.T) {
 				t.Errorf("state changed to %+v", got)
 			}
 		})
+	}
+}
+
+func TestHomeAssistantHotWaterScaleSettings(t *testing.T) {
+	e := newTestEnv(t)
+	o := authed(t, e)
+	if got := decode[HomeAssistantSettings](t, e.do(http.MethodGet, haPath, nil, o)); got.HotWaterMin != 20 || got.HotWaterMax != 60 {
+		t.Fatalf("defaults = %d/%d", got.HotWaterMin, got.HotWaterMax)
+	}
+	up := e.goodHAUpdate()
+	up.HotWaterMin, up.HotWaterMax = ptr(30), ptr(50)
+	if got := decode[HomeAssistantSettings](t, e.do(http.MethodPut, haPath, up, o)); got.HotWaterMin != 30 || got.HotWaterMax != 50 {
+		t.Fatalf("PUT answered %d/%d", got.HotWaterMin, got.HotWaterMax)
+	}
+	// A PUT without the fields keeps the stored scale.
+	if got := decode[HomeAssistantSettings](t, e.do(http.MethodPut, haPath, e.goodHAUpdate(), o)); got.HotWaterMin != 30 || got.HotWaterMax != 50 {
+		t.Errorf("PUT without scale changed it to %d/%d", got.HotWaterMin, got.HotWaterMax)
+	}
+}
+
+func TestDashboardHomeAssistantHotWaterLevel(t *testing.T) {
+	e := newTestEnv(t)
+	o := authed(t, e)
+	e.runHA(t)
+	up := e.goodHAUpdate()
+	up.HotWaterMin, up.HotWaterMax = ptr(30), ptr(60)
+	e.do(http.MethodPut, haPath, up, o)
+	e.waitHAFetch(t)
+	// Fixture temperature is 47 °C: (47 - 30) / 30.
+	got := decode[DashboardHomeAssistant](t, e.do(http.MethodGet, dashHAPath, nil, opts{}))
+	if got.HotWater == nil || got.HotWater.Level == nil || math.Abs(*got.HotWater.Level-17.0/30) > 1e-9 {
+		t.Fatalf("hot water = %+v", got.HotWater)
+	}
+	// A new scale shows in the level (the poller may refetch meanwhile).
+	up.HotWaterMin, up.HotWaterMax = ptr(37), ptr(57)
+	if rec := e.do(http.MethodPut, haPath, up, o); rec.Code != http.StatusOK {
+		t.Fatal(rec.Code)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		got = decode[DashboardHomeAssistant](t, e.do(http.MethodGet, dashHAPath, nil, opts{}))
+		if got.HotWater != nil && got.HotWater.Level != nil && math.Abs(*got.HotWater.Level-0.5) < 1e-9 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("level after new scale = %+v", got.HotWater)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestDashboardHomeAssistantNoLevelWithoutTemperature(t *testing.T) {
+	e := newTestEnv(t)
+	o := authed(t, e)
+	e.ha.mode.Store(haModeHotWaterNoTemperature)
+	e.runHA(t)
+	e.do(http.MethodPut, haPath, e.goodHAUpdate(), o)
+	e.waitHAFetch(t)
+	rec := e.do(http.MethodGet, dashHAPath, nil, opts{})
+	if body := rec.Body.String(); !strings.Contains(body, `"hotWater":{"ready":true}`) {
+		t.Errorf("body = %s", body)
 	}
 }
 

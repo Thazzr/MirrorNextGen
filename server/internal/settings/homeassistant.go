@@ -10,12 +10,14 @@ import (
 
 // Messages of the Home Assistant field errors.
 const (
-	msgHAURL       = "Erlaubt ist eine Adresse mit http:// oder https:// und Rechner, ohne Pfad, z. B. http://10.10.20.10:8123."
-	msgHAURLLength = "Höchstens 2000 Zeichen."
-	msgHAToken     = "Das Token darf höchstens 1000 Zeichen und keine Leerzeichen enthalten."
-	msgHAEntity    = "Erlaubt ist eine Sensor-ID wie sensor.spiegel (Kleinbuchstaben, Ziffern, Unterstrich)."
-	msgHARefresh   = "Erlaubt sind 10 bis 300 Sekunden."
-	msgHAReenter   = "Für eine neue Adresse gib das Token erneut ein."
+	msgHAURL         = "Erlaubt ist eine Adresse mit http:// oder https:// und Rechner, ohne Pfad, z. B. http://10.10.20.10:8123."
+	msgHAURLLength   = "Höchstens 2000 Zeichen."
+	msgHAToken       = "Das Token darf höchstens 1000 Zeichen und keine Leerzeichen enthalten."
+	msgHAEntity      = "Erlaubt ist eine Sensor-ID wie sensor.spiegel (Kleinbuchstaben, Ziffern, Unterstrich)."
+	msgHARefresh     = "Erlaubt sind 10 bis 300 Sekunden."
+	msgHAReenter     = "Für eine neue Adresse gib das Token erneut ein."
+	msgHAHotWater    = "Erlaubt sind 0 bis 100 °C."
+	msgHAHotWaterGap = "„Voll bei“ muss mindestens 5 °C über „Leer bei“ liegen."
 )
 
 const (
@@ -25,6 +27,7 @@ const (
 	maxHAEntity                = 255
 	minHARefresh               = 10
 	maxHARefresh               = 300
+	minHAHotWaterGap           = 5
 )
 
 var haEntityPattern = regexp.MustCompile(`^sensor\.[a-z0-9_]+$`)
@@ -39,10 +42,14 @@ type HomeAssistantSettings struct {
 	// DisplayOffWhenAway lets the monitor go off while nobody is home.
 	DisplayOffWhenAway bool `json:"displayOffWhenAway"`
 	RefreshSeconds     int  `json:"refreshSeconds"`
+	// HotWaterMin and HotWaterMax are the temperatures (°C) at which the
+	// storage tank is shown empty and full.
+	HotWaterMin int `json:"hotWaterMin"`
+	HotWaterMax int `json:"hotWaterMax"`
 }
 
 func defaultHomeAssistant() HomeAssistantSettings {
-	return HomeAssistantSettings{EntityID: DefaultHomeAssistantEntity, RefreshSeconds: 30}
+	return HomeAssistantSettings{EntityID: DefaultHomeAssistantEntity, RefreshSeconds: 30, HotWaterMin: 20, HotWaterMax: 60}
 }
 
 // Configured reports whether Home Assistant is queried: address and token set.
@@ -89,10 +96,20 @@ func (h HomeAssistantSettings) validate(errs map[string]string) {
 	if h.RefreshSeconds < minHARefresh || h.RefreshSeconds > maxHARefresh {
 		errs["homeassistant.refreshSeconds"] = msgHARefresh
 	}
+	if h.HotWaterMin < 0 || h.HotWaterMin > 100 {
+		errs["homeassistant.hotWaterMin"] = msgHAHotWater
+	}
+	switch {
+	case h.HotWaterMax < 0 || h.HotWaterMax > 100:
+		errs["homeassistant.hotWaterMax"] = msgHAHotWater
+	case h.HotWaterMax < h.HotWaterMin+minHAHotWaterGap:
+		errs["homeassistant.hotWaterMax"] = msgHAHotWaterGap
+	}
 }
 
 // HomeAssistantUpdate is a change of the Home Assistant section. An empty
-// Token keeps the stored one; ClearToken deletes it.
+// Token keeps the stored one; ClearToken deletes it. A nil HotWaterMin or
+// HotWaterMax keeps the stored value.
 type HomeAssistantUpdate struct {
 	URL                string
 	Token              string
@@ -100,6 +117,8 @@ type HomeAssistantUpdate struct {
 	EntityID           string
 	DisplayOffWhenAway bool
 	RefreshSeconds     int
+	HotWaterMin        *int
+	HotWaterMax        *int
 }
 
 func (u HomeAssistantUpdate) apply(cur HomeAssistantSettings) (HomeAssistantSettings, map[string]string) {
@@ -109,6 +128,14 @@ func (u HomeAssistantUpdate) apply(cur HomeAssistantSettings) (HomeAssistantSett
 		EntityID:           strings.TrimSpace(u.EntityID),
 		DisplayOffWhenAway: u.DisplayOffWhenAway,
 		RefreshSeconds:     u.RefreshSeconds,
+		HotWaterMin:        cur.HotWaterMin,
+		HotWaterMax:        cur.HotWaterMax,
+	}
+	if u.HotWaterMin != nil {
+		next.HotWaterMin = *u.HotWaterMin
+	}
+	if u.HotWaterMax != nil {
+		next.HotWaterMax = *u.HotWaterMax
 	}
 	token := strings.TrimSpace(u.Token)
 	switch {

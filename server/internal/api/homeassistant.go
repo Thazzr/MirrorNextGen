@@ -23,6 +23,8 @@ func toHomeAssistantSettings(h settings.HomeAssistantSettings) HomeAssistantSett
 		EntityId:           h.EntityID,
 		DisplayOffWhenAway: h.DisplayOffWhenAway,
 		RefreshSeconds:     h.RefreshSeconds,
+		HotWaterMin:        h.HotWaterMin,
+		HotWaterMax:        h.HotWaterMax,
 	}
 }
 
@@ -34,6 +36,8 @@ func toHomeAssistantUpdate(b HomeAssistantSettingsUpdate) settings.HomeAssistant
 		EntityID:           b.EntityId,
 		DisplayOffWhenAway: b.DisplayOffWhenAway,
 		RefreshSeconds:     b.RefreshSeconds,
+		HotWaterMin:        b.HotWaterMin,
+		HotWaterMax:        b.HotWaterMax,
 	}
 }
 
@@ -144,6 +148,12 @@ func (s *Server) GetDashboardHomeAssistant(_ context.Context, _ GetDashboardHome
 	}
 	if w := d.HotWater; w != nil {
 		out.HotWater = &HomeAssistantHotWater{Ready: w.Ready, Temperature: w.Temperature}
+		if w.Temperature != nil {
+			// The stored scale applies at once, without a new fetch.
+			ha := s.settings.Get().HomeAssistant
+			level := homeassistant.HotWaterLevel(*w.Temperature, ha.HotWaterMin, ha.HotWaterMax)
+			out.HotWater.Level = &level
+		}
 	}
 	if d.HeatingPresence != "" {
 		p := HomeAssistantHeatingPresence(d.HeatingPresence)
