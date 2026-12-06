@@ -4,6 +4,7 @@ import { CalendarWidget } from './calendar/Widget.tsx'
 import { CameraWidget } from './camera/Widget.tsx'
 import { ClockWidget } from './clock/Widget.tsx'
 import { HomeAssistantWidget } from './homeassistant/Widget.tsx'
+import { MusicWidget } from './music/Widget.tsx'
 import { WeatherWidget } from './weather/Widget.tsx'
 import { WifiWidget } from './wifi/Widget.tsx'
 
@@ -21,6 +22,7 @@ export const widgets: Record<string, ComponentType<WidgetProps>> = {
   wifi: WifiWidget,
   bring: BringWidget,
   homeassistant: HomeAssistantWidget,
+  music: MusicWidget,
 }
 
 /** Module key prefix -> widget of a module with several instances ("calendar:<id>"); the part after the prefix is the instance id. */

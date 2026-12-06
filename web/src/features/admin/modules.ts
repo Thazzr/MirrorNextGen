@@ -8,6 +8,7 @@ import {
   IconHome,
   IconIcons,
   IconLayoutDashboard,
+  IconMusic,
   IconNotes,
   IconServerCog,
   IconShoppingCart,
@@ -19,6 +20,7 @@ import { useWeatherTileStatus } from '../modules/weather/admin/status.ts'
 import { useCameraTileStatus } from '../modules/camera/admin/status.ts'
 import { useBringTileStatus } from '../modules/bring/admin/status.ts'
 import { useHomeAssistantTileStatus } from '../modules/homeassistant/admin/status.ts'
+import { useMusicTileStatus } from '../modules/music/admin/status.ts'
 import { useWifiTileStatus } from '../modules/wifi/admin/status.ts'
 import { useIconsTileStatus } from './api/iconsStatus.ts'
 import { useLogbookTileStatus, useSystemTileStatus } from './api/systemStatus.ts'
@@ -143,6 +145,14 @@ export const adminModules: AdminModule[] = [
     path: 'homeassistant',
     load: () => import('../modules/homeassistant/admin/HomeAssistantPage.tsx').then((m) => ({ default: m.HomeAssistantPage })),
     useStatus: useHomeAssistantTileStatus,
+  }),
+  entry({
+    key: 'music',
+    title: 'Musik',
+    icon: IconMusic,
+    path: 'music',
+    load: () => import('../modules/music/admin/MusicPage.tsx').then((m) => ({ default: m.MusicPage })),
+    useStatus: useMusicTileStatus,
   }),
   entry({
     key: 'logbook',
