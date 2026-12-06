@@ -48,6 +48,7 @@ type DashboardItem struct {
 	Name          string
 	Specification string
 	IconURL       string
+	LetterIconURL string
 }
 
 // Data is one successful refresh. It is never modified after creation.
@@ -221,7 +222,7 @@ func (s *Service) fetch(ctx context.Context, cfg Config, now time.Time) (*Data, 
 	items := Select(content.Items, cfg.MaxItems)
 	out := &Data{UpdatedAt: now, Items: make([]DashboardItem, 0, len(items))}
 	for _, it := range items {
-		out.Items = append(out.Items, DashboardItem{Name: it.Name, Specification: it.Specification, IconURL: IconURL(it.Name, content.UserIcons)})
+		out.Items = append(out.Items, DashboardItem{Name: it.Name, Specification: it.Specification, IconURL: IconURL(it.Name, content.UserIcons), LetterIconURL: LetterIconURL(it.Name)})
 	}
 	return out, nil
 }

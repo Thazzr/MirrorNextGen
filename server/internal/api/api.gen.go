@@ -495,7 +495,10 @@ func (e GetLogbookParamsMinLevel) Valid() bool {
 type BringItem struct {
 	// IconUrl Address of Bring!'s picture for the item; empty when none can be derived.
 	IconUrl string `json:"iconUrl"`
-	Name    string `json:"name"`
+
+	// LetterIconUrl Address of Bring!'s letter picture for the first letter of the name; absent when the name yields no letter a-z.
+	LetterIconUrl *string `json:"letterIconUrl,omitempty"`
+	Name          string  `json:"name"`
 
 	// Specification Amount or note such as "2 Stück"; absent when there is none.
 	Specification *string `json:"specification,omitempty"`

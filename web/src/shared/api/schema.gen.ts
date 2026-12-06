@@ -1042,6 +1042,8 @@ export interface components {
             specification?: string;
             /** @description Address of Bring!'s picture for the item; empty when none can be derived. */
             iconUrl: string;
+            /** @description Address of Bring!'s letter picture for the first letter of the name; absent when the name yields no letter a-z. */
+            letterIconUrl?: string;
         };
         /** @description Home Assistant settings as the admin UI reads them; the token is never included. */
         HomeAssistantSettings: {

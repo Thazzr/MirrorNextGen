@@ -1560,6 +1560,9 @@ components:
         iconUrl:
           type: string
           description: Address of Bring!'s picture for the item; empty when none can be derived.
+        letterIconUrl:
+          type: string
+          description: Address of Bring!'s letter picture for the first letter of the name; absent when the name yields no letter a-z.
     HomeAssistantSettings:
       type: object
       description: Home Assistant settings as the admin UI reads them; the token is never included.

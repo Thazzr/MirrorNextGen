@@ -16,12 +16,16 @@ function isEmojiOnly(value: string) {
 
 /** One tile. The emoji is shown as the symbol when no picture is, and then needs no second appearance as the name. */
 function BringTile({ item }: { item: BringItem }) {
-  const [failed, setFailed] = useState(false)
+  // Fallback chain: item picture, then Bring!'s letter picture, then the plain character.
+  const [itemFailed, setItemFailed] = useState(false)
+  const [letterFailed, setLetterFailed] = useState(false)
   const name = item.name.trim()
-  const hasPicture = Boolean(item.iconUrl) && !failed
-  const emojiSymbol = !hasPicture && isEmojiOnly(name)
+  const hasPicture = Boolean(item.iconUrl) && !itemFailed
+  const hasLetter = !hasPicture && Boolean(item.letterIconUrl) && !letterFailed
+  const emojiSymbol = !hasPicture && !hasLetter && isEmojiOnly(name)
   let icon: ReactNode
-  if (hasPicture) icon = <img className="mirror-bring__icon" src={item.iconUrl} alt="" onError={() => setFailed(true)} />
+  if (hasPicture) icon = <img className="mirror-bring__icon" src={item.iconUrl} alt="" onError={() => setItemFailed(true)} />
+  else if (hasLetter) icon = <img className="mirror-bring__icon" src={item.letterIconUrl} alt="" onError={() => setLetterFailed(true)} />
   else if (emojiSymbol) icon = <span className="mirror-bring__emoji">{name}</span>
   else icon = <span className="mirror-bring__fallback">{Array.from(name)[0]?.toLocaleUpperCase('de-DE')}</span>
   return (

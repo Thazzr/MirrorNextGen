@@ -48,6 +48,31 @@ func IconURL(name string, userIcons map[string]string) string {
 	return iconBaseURL + slug + ".png"
 }
 
+// LetterIconURL returns the address of Bring!'s letter picture for the first
+// letter of the name (umlauts and ß folded to a, o, u, s). It is empty when
+// that is not a letter a-z, so the widget falls back to the plain character.
+func LetterIconURL(name string) string {
+	runes := []rune(strings.ToLower(strings.TrimSpace(name)))
+	if len(runes) == 0 {
+		return ""
+	}
+	letter := runes[0]
+	switch letter {
+	case 'ä':
+		letter = 'a'
+	case 'ö':
+		letter = 'o'
+	case 'ü':
+		letter = 'u'
+	case 'ß':
+		letter = 's'
+	}
+	if letter < 'a' || letter > 'z' {
+		return ""
+	}
+	return iconBaseURL + string(letter) + ".png"
+}
+
 // Select trims the items, drops nameless ones and duplicates (same name and
 // specification, case-insensitive) and keeps at most maxItems of them in
 // their original order.
