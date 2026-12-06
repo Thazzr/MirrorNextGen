@@ -18,8 +18,16 @@ const (
 
 func defaultLayout() Layout {
 	return Layout{
-		TopLeft: []string{"clock"}, TopRight: []string{"weather", "camera"}, Middle: []string{},
+		TopLeft: []string{"clock"}, TopRight: []string{"weather", "camera", "music"}, Middle: []string{},
 		BottomLeft: []string{"homeassistant", "bring"}, BottomRight: []string{"wifi"},
+	}
+}
+
+func TestDashboardLayoutDefaultHasMusicUnderCamera(t *testing.T) {
+	e := newTestEnv(t)
+	got := decode[Layout](t, e.do(http.MethodGet, dashboardLayoutPath, nil, opts{}))
+	if !reflect.DeepEqual(got.TopRight, []string{"weather", "camera", "music"}) {
+		t.Errorf("topRight = %v", got.TopRight)
 	}
 }
 

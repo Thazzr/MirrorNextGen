@@ -93,6 +93,20 @@ describe('dashboard regions', () => {
     expect(screen.queryByText(/Kaputt/)).not.toBeInTheDocument()
   })
 
+  it('falls back to the server default with music top right and home assistant bottom left', async () => {
+    const api = setup(problem(500, 'Kaputt'))
+    api.handlers['GET /api/v1/dashboard/music'] = () =>
+      json({ maxHeight: 720, refreshSeconds: 30, items: [{ rooms: ['Küche'], title: 'Lied A', state: 'playing', kind: 'track', hasCover: false }] })
+    api.handlers['GET /api/v1/dashboard/homeassistant'] = () =>
+      json({ configured: true, updatedAt: '2026-12-06T09:00:00+00:00', hints: [{ type: 'frost', level: 1, text: 'Frostgefahr' }], rooms: [] })
+    const { container } = renderWithProviders('/')
+    await waitFor(() => expect(api.callsTo('GET /api/v1/dashboard/layout')).toHaveLength(1))
+    expect(await screen.findByText('Lied A')).toBeInTheDocument()
+    expect(region(container, 'topRight')?.querySelector('.mirror-music')).not.toBeNull()
+    expect(await screen.findByText('Frostgefahr')).toBeInTheDocument()
+    expect(region(container, 'bottomLeft')?.querySelector('.mirror-home')).not.toBeNull()
+  })
+
   it('follows the server layout once it is known', async () => {
     setup(layoutOf({ middle: ['clock'] }))
     const { container } = renderWithProviders('/')

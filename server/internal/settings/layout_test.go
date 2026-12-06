@@ -20,7 +20,7 @@ func keys(n int) []string {
 
 func TestDefaultLayout(t *testing.T) {
 	want := Layout{
-		TopLeft: []string{"clock"}, TopRight: []string{"weather", "camera"}, Middle: []string{},
+		TopLeft: []string{"clock"}, TopRight: []string{"weather", "camera", "music"}, Middle: []string{},
 		BottomLeft: []string{"homeassistant", "bring"}, BottomRight: []string{"wifi"},
 	}
 	if got := Defaults().Layout; !reflect.DeepEqual(got, want) {
@@ -28,6 +28,24 @@ func TestDefaultLayout(t *testing.T) {
 	}
 	if errs := Defaults().Validate(); errs != nil {
 		t.Errorf("defaults invalid: %v", errs)
+	}
+}
+
+// A stored layout without music stays as saved; only a fresh install gets
+// music under the camera.
+func TestStoredLayoutWithoutMusicIsUntouched(t *testing.T) {
+	dir := t.TempDir()
+	content := `{"schemaVersion":1,"layout":{"topLeft":["clock"],"topRight":["weather","camera"],"middle":[],"bottomLeft":[],"bottomRight":["wifi"]}}`
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(dir, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Layout{TopLeft: []string{"clock"}, TopRight: []string{"weather", "camera"}, Middle: []string{}, BottomLeft: []string{}, BottomRight: []string{"wifi"}}
+	if got := s.Get().Layout; !reflect.DeepEqual(got, want) {
+		t.Errorf("stored layout was changed: %+v", got)
 	}
 }
 

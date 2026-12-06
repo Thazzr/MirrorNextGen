@@ -151,7 +151,7 @@ func (l Layout) Equal(o Layout) bool {
 func DefaultLayout() Layout {
 	return Layout{
 		TopLeft:     []string{"clock"},
-		TopRight:    []string{"weather", "camera"},
+		TopRight:    []string{"weather", "camera", "music"},
 		Middle:      []string{},
 		BottomLeft:  []string{"homeassistant", "bring"},
 		BottomRight: []string{"wifi"},
