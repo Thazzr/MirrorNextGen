@@ -12,6 +12,9 @@ automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages gener
 ### Added
 
 - **weather**: Temperaturkurve nach Temperatur eingefärbt, Regen als Säulen
+- **homeassistant**: Fachlogik für Home Assistant und Monitor aus bei Abwesenheit
+- **homeassistant**: Endpunkte für Einstellungen, Verbindungstest und Dashboard
+- **homeassistant**: Modul „Zuhause“ im Dashboard und Seite „Home Assistant“ in der Verwaltung
 
 ### Changed
 
@@ -19,6 +22,7 @@ automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages gener
 - Schichtzeiten mit Minuten in den Projektregeln
 - Temperaturdiagramm in den Projektregeln
 - Kamera-Wächter und go2rtc-Abgleich in den Projektregeln
+- Home Assistant und Projektstand „im Einsatz“ dokumentieren
 
 ### Fixed
 
