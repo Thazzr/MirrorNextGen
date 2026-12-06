@@ -2,7 +2,7 @@
 
 Der Nachfolger von SmartMirror2, inzwischen im Einsatz: ein schlanker Smart Mirror für einen **Raspberry Pi 5** mit **Ubuntu 26.04 LTS Server** (ohne Desktop). Alles läuft in Docker. Das Dashboard erscheint im Vollbild auf einem WQHD-Monitor im Hochformat (1440×2560). Die Drehung lässt sich in der App einstellen.
 
-> **Stand: im Einsatz am Spiegel im Esszimmer; SmartMirror2 ist abgelöst. Neu: Home-Assistant-Anbindung (Phase 8).**
+> **Stand: Version 1.0.0, im Einsatz am Spiegel im Esszimmer; SmartMirror2 ist abgelöst. Neu: Home-Assistant-Anbindung (Phase 8).**
 > - **Verwaltung unter `/admin`:** Anordnung, Anzeige (mit Nachtruhe), Wetter, Kamera, WLAN-QR-Code, Kalender (Kalender, Bereiche, Regeln, Vorschau), Symbole, Bring!-Einkaufsliste, Home Assistant, Logbuch, System (Version, Update per Knopf) und Konto.
 > - **Dashboard:** Es zeigt die Module Uhr, Wetter, Kamera, Kalender-Bereiche, Schichten, Bring!, Zuhause und WLAN-QR-Code in der eingestellten Anordnung, im Look von SmartMirror2.
 > - **Kiosk-Container:** Er zeigt das Dashboard per Cage und Chromium im Vollbild, dreht es zur Laufzeit und schaltet den Monitor zur Nachtruhe aus und, wenn gewünscht, wenn niemand zuhause ist.
@@ -160,7 +160,7 @@ Die Schritt-für-Schritt-Anleitung für den Pi 5 mit Ubuntu 26.04 Server (Anzeig
 | 5 | 0.5.0 | Kalender (Neuentwurf: Bereiche, Regeln mit Vorschau, Schichtanzeige), Icon-Bibliothek, Bring! |
 | 6 | 0.6.0 | Kamera (go2rtc) und Nachtruhe |
 | 7 | 0.7.0 | Update-Knopf und Logbuch |
-| 8 | 0.10.0 | Home Assistant: Modul „Zuhause“, Bildschirm aus bei Abwesenheit |
+| 8 | 1.0.0 | Home Assistant: Modul „Zuhause“, Bildschirm aus bei Abwesenheit; Freigabe als Ersatz für SmartMirror2 |
 
 ## Mitarbeit
 
