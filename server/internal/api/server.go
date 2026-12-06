@@ -13,6 +13,7 @@ import (
 	"github.com/thazzr/mirrornextgen/server/internal/calendar"
 	"github.com/thazzr/mirrornextgen/server/internal/camera"
 	"github.com/thazzr/mirrornextgen/server/internal/display"
+	"github.com/thazzr/mirrornextgen/server/internal/homeassistant"
 	"github.com/thazzr/mirrornextgen/server/internal/icons"
 	"github.com/thazzr/mirrornextgen/server/internal/logbook"
 	"github.com/thazzr/mirrornextgen/server/internal/settings"
@@ -37,9 +38,11 @@ type Deps struct {
 	Settings *settings.Store
 	Weather  *weather.Service
 	Bring    *bring.Service
-	Calendar *calendar.Service
-	Icons    *icons.Store
-	Display  *display.Controller
+	// HomeAssistant polls Home Assistant; nil treats the module as not configured (tests that do not need it).
+	HomeAssistant *homeassistant.Service
+	Calendar      *calendar.Service
+	Icons         *icons.Store
+	Display       *display.Controller
 	// Camera registers the stream with go2rtc and proxies the video; nil
 	// switches the camera routes off (tests).
 	Camera *camera.Service
@@ -54,21 +57,22 @@ type Deps struct {
 
 // Server implements the generated StrictServerInterface.
 type Server struct {
-	build    BuildInfo
-	admin    *auth.Store
-	sessions *auth.Sessions
-	throttle *auth.Throttle
-	settings *settings.Store
-	weather  *weather.Service
-	bring    *bring.Service
-	calendar *calendar.Service
-	icons    *icons.Store
-	display  *display.Controller
-	camera   *camera.Service
-	logbook  *logbook.Logbook
-	update   *update.Service
-	now      func() time.Time
-	logger   *slog.Logger
+	build         BuildInfo
+	admin         *auth.Store
+	sessions      *auth.Sessions
+	throttle      *auth.Throttle
+	settings      *settings.Store
+	weather       *weather.Service
+	bring         *bring.Service
+	homeassistant *homeassistant.Service
+	calendar      *calendar.Service
+	icons         *icons.Store
+	display       *display.Controller
+	camera        *camera.Service
+	logbook       *logbook.Logbook
+	update        *update.Service
+	now           func() time.Time
+	logger        *slog.Logger
 	// iconMu serialises icon deletes with calendar updates, so an icon cannot
 	// be deleted while a settings change that references it is being stored.
 	iconMu sync.Mutex
@@ -86,7 +90,7 @@ func NewServer(deps Deps) *Server {
 	if upd == nil {
 		upd = update.New("")
 	}
-	return &Server{logbook: deps.Logbook, update: upd, now: now, logger: deps.Logger, build: deps.Build, admin: deps.Admin, sessions: deps.Sessions, throttle: deps.Throttle, settings: deps.Settings, weather: deps.Weather, bring: deps.Bring, calendar: deps.Calendar, icons: deps.Icons, display: deps.Display, camera: deps.Camera}
+	return &Server{logbook: deps.Logbook, update: upd, now: now, logger: deps.Logger, build: deps.Build, admin: deps.Admin, sessions: deps.Sessions, throttle: deps.Throttle, settings: deps.Settings, weather: deps.Weather, bring: deps.Bring, homeassistant: deps.HomeAssistant, calendar: deps.Calendar, icons: deps.Icons, display: deps.Display, camera: deps.Camera}
 }
 
 // GetHealth answers the liveness check.

@@ -50,6 +50,11 @@ var publicOperations = map[string]bool{
 	// carries item names and amounts of the household's own list, never the
 	// account's e-mail or password.
 	"GetDashboardBring": true,
+	// The dashboard reads the Home Assistant notices, appliances and room
+	// temperatures without a session. They are household information the
+	// module exists to show; address, token and the raw Home Assistant object
+	// never reach the response.
+	"GetDashboardHomeAssistant": true,
 	// The dashboard reads the layout without a session; it contains only
 	// module keys, filtered to the modules that exist.
 	"GetDashboardLayout": true,

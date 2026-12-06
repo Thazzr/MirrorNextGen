@@ -163,6 +163,7 @@ func (e DisplaySettingsRotation) Valid() bool {
 
 // Defines values for DisplayStatusReason.
 const (
+	Absent   DisplayStatusReason = "absent"
 	Always   DisplayStatusReason = "always"
 	Schedule DisplayStatusReason = "schedule"
 	Test     DisplayStatusReason = "test"
@@ -171,6 +172,8 @@ const (
 // Valid indicates whether the value is a known member of the DisplayStatusReason enum.
 func (e DisplayStatusReason) Valid() bool {
 	switch e {
+	case Absent:
+		return true
 	case Always:
 		return true
 	case Schedule:
@@ -191,6 +194,87 @@ const (
 func (e HealthStatus) Valid() bool {
 	switch e {
 	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HomeAssistantDishwasherState.
+const (
+	HomeAssistantDishwasherStateDone    HomeAssistantDishwasherState = "done"
+	HomeAssistantDishwasherStateRunning HomeAssistantDishwasherState = "running"
+)
+
+// Valid indicates whether the value is a known member of the HomeAssistantDishwasherState enum.
+func (e HomeAssistantDishwasherState) Valid() bool {
+	switch e {
+	case HomeAssistantDishwasherStateDone:
+		return true
+	case HomeAssistantDishwasherStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HomeAssistantOvenState.
+const (
+	Hot HomeAssistantOvenState = "hot"
+	On  HomeAssistantOvenState = "on"
+)
+
+// Valid indicates whether the value is a known member of the HomeAssistantOvenState enum.
+func (e HomeAssistantOvenState) Valid() bool {
+	switch e {
+	case Hot:
+		return true
+	case On:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HomeAssistantRoomStatus.
+const (
+	Boost  HomeAssistantRoomStatus = "boost"
+	Fault  HomeAssistantRoomStatus = "fault"
+	Window HomeAssistantRoomStatus = "window"
+)
+
+// Valid indicates whether the value is a known member of the HomeAssistantRoomStatus enum.
+func (e HomeAssistantRoomStatus) Valid() bool {
+	switch e {
+	case Boost:
+		return true
+	case Fault:
+		return true
+	case Window:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HomeAssistantTestResultErrorKind.
+const (
+	HomeAssistantTestResultErrorKindInvalid      HomeAssistantTestResultErrorKind = "invalid"
+	HomeAssistantTestResultErrorKindNotFound     HomeAssistantTestResultErrorKind = "not_found"
+	HomeAssistantTestResultErrorKindUnauthorized HomeAssistantTestResultErrorKind = "unauthorized"
+	HomeAssistantTestResultErrorKindUnreachable  HomeAssistantTestResultErrorKind = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the HomeAssistantTestResultErrorKind enum.
+func (e HomeAssistantTestResultErrorKind) Valid() bool {
+	switch e {
+	case HomeAssistantTestResultErrorKindInvalid:
+		return true
+	case HomeAssistantTestResultErrorKindNotFound:
+		return true
+	case HomeAssistantTestResultErrorKindUnauthorized:
+		return true
+	case HomeAssistantTestResultErrorKindUnreachable:
 		return true
 	default:
 		return false
@@ -286,25 +370,25 @@ func (e LogbookEntryLevel) Valid() bool {
 
 // Defines values for UpdateStatusState.
 const (
-	Failed    UpdateStatusState = "failed"
-	Idle      UpdateStatusState = "idle"
-	Running   UpdateStatusState = "running"
-	Succeeded UpdateStatusState = "succeeded"
-	Unknown   UpdateStatusState = "unknown"
+	UpdateStatusStateFailed    UpdateStatusState = "failed"
+	UpdateStatusStateIdle      UpdateStatusState = "idle"
+	UpdateStatusStateRunning   UpdateStatusState = "running"
+	UpdateStatusStateSucceeded UpdateStatusState = "succeeded"
+	UpdateStatusStateUnknown   UpdateStatusState = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the UpdateStatusState enum.
 func (e UpdateStatusState) Valid() bool {
 	switch e {
-	case Failed:
+	case UpdateStatusStateFailed:
 		return true
-	case Idle:
+	case UpdateStatusStateIdle:
 		return true
-	case Running:
+	case UpdateStatusStateRunning:
 		return true
-	case Succeeded:
+	case UpdateStatusStateSucceeded:
 		return true
-	case Unknown:
+	case UpdateStatusStateUnknown:
 		return true
 	default:
 		return false
@@ -696,6 +780,32 @@ type DashboardCamera struct {
 	Title      string `json:"title"`
 }
 
+// DashboardHomeAssistant Home Assistant state for the dashboard.
+type DashboardHomeAssistant struct {
+	// Configured False while address or token is missing; the dashboard then hides the module.
+	Configured bool `json:"configured"`
+
+	// Dishwasher State of the dishwasher.
+	Dishwasher *HomeAssistantDishwasher `json:"dishwasher,omitempty"`
+
+	// DoorbellAt When the doorbell rang last, while that is still worth showing.
+	DoorbellAt *time.Time `json:"doorbellAt,omitempty"`
+
+	// Error German message when no current data is available.
+	Error *string             `json:"error,omitempty"`
+	Hints []HomeAssistantHint `json:"hints"`
+
+	// HotWater State of the hot water supply.
+	HotWater *HomeAssistantHotWater `json:"hotWater,omitempty"`
+
+	// Oven State of the oven.
+	Oven  *HomeAssistantOven  `json:"oven,omitempty"`
+	Rooms []HomeAssistantRoom `json:"rooms"`
+
+	// UpdatedAt When the data was fetched; present exactly when data is delivered.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+}
+
 // DashboardWeather Weather state for the dashboard.
 type DashboardWeather struct {
 	// Configured False while location or API key is missing; the dashboard then hides the weather.
@@ -762,14 +872,14 @@ type DisplayStatus struct {
 	Now     time.Time `json:"now"`
 	PowerOn bool      `json:"powerOn"`
 
-	// Reason `schedule` when a night schedule is in effect, `test` during the test switch-off, `always` when there is no quiet time.
+	// Reason `schedule` when a night schedule is in effect, `test` during the test switch-off, `always` when there is no quiet time, `absent` while nobody is home and the setting asks for the monitor to go off; test beats schedule beats absent.
 	Reason DisplayStatusReason `json:"reason"`
 
 	// TimeZone Name of the mirror's time zone, e.g. Europe/Berlin.
 	TimeZone string `json:"timeZone"`
 }
 
-// DisplayStatusReason `schedule` when a night schedule is in effect, `test` during the test switch-off, `always` when there is no quiet time.
+// DisplayStatusReason `schedule` when a night schedule is in effect, `test` during the test switch-off, `always` when there is no quiet time, `absent` while nobody is home and the setting asks for the monitor to go off; test beats schedule beats absent.
 type DisplayStatusReason string
 
 // ForecastDay Forecast of one day.
@@ -811,6 +921,107 @@ type HighlightTier struct {
 	Color   HighlightColor `json:"color"`
 	Enabled bool           `json:"enabled"`
 }
+
+// HomeAssistantDishwasher State of the dishwasher.
+type HomeAssistantDishwasher struct {
+	// EndsAt Expected end of the program.
+	EndsAt   *time.Time                   `json:"endsAt,omitempty"`
+	Progress *int                         `json:"progress,omitempty"`
+	State    HomeAssistantDishwasherState `json:"state"`
+}
+
+// HomeAssistantDishwasherState defines model for HomeAssistantDishwasher.State.
+type HomeAssistantDishwasherState string
+
+// HomeAssistantHint A notice from Home Assistant.
+type HomeAssistantHint struct {
+	// Level 1 info, 2 important, 3 alarm.
+	Level int    `json:"level"`
+	Text  string `json:"text"`
+
+	// Type Identifier from Home Assistant such as rauch, fenster, tuer, heizung, internet, frost, toner, batterie or backup; open to extension and may be empty.
+	Type string `json:"type"`
+}
+
+// HomeAssistantHotWater State of the hot water supply.
+type HomeAssistantHotWater struct {
+	Ready bool `json:"ready"`
+
+	// Temperature Degrees Celsius.
+	Temperature *float64 `json:"temperature,omitempty"`
+}
+
+// HomeAssistantOven State of the oven.
+type HomeAssistantOven struct {
+	State HomeAssistantOvenState `json:"state"`
+
+	// Temperature Degrees Celsius.
+	Temperature *float64 `json:"temperature,omitempty"`
+}
+
+// HomeAssistantOvenState defines model for HomeAssistantOven.State.
+type HomeAssistantOvenState string
+
+// HomeAssistantRoom One heated room.
+type HomeAssistantRoom struct {
+	// Current Current temperature in degrees Celsius.
+	Current *float64                 `json:"current,omitempty"`
+	Name    string                   `json:"name"`
+	Status  *HomeAssistantRoomStatus `json:"status,omitempty"`
+
+	// Target Target temperature in degrees Celsius.
+	Target *float64 `json:"target,omitempty"`
+}
+
+// HomeAssistantRoomStatus defines model for HomeAssistantRoom.Status.
+type HomeAssistantRoomStatus string
+
+// HomeAssistantSettings Home Assistant settings as the admin UI reads them; the token is never included.
+type HomeAssistantSettings struct {
+	// DisplayOffWhenAway Switches the monitor off while nobody is home.
+	DisplayOffWhenAway bool `json:"displayOffWhenAway"`
+
+	// EntityId Sensor to read, such as sensor.spiegel.
+	EntityId string `json:"entityId"`
+
+	// HasToken True when an access token is stored.
+	HasToken bool `json:"hasToken"`
+
+	// RefreshSeconds Seconds between two fetches from Home Assistant.
+	RefreshSeconds int `json:"refreshSeconds"`
+
+	// Url Address of Home Assistant such as http://10.10.20.10:8123; empty switches the module off.
+	Url string `json:"url"`
+}
+
+// HomeAssistantSettingsUpdate New Home Assistant settings, or the form values of a connection test.
+type HomeAssistantSettingsUpdate struct {
+	// ClearToken Deletes the stored token. Not combinable with a new `token`.
+	ClearToken         *bool  `json:"clearToken,omitempty"`
+	DisplayOffWhenAway bool   `json:"displayOffWhenAway"`
+	EntityId           string `json:"entityId"`
+	RefreshSeconds     int    `json:"refreshSeconds"`
+
+	// Token New access token; absent or empty keeps the stored one.
+	Token *string `json:"token,omitempty"`
+	Url   string  `json:"url"`
+}
+
+// HomeAssistantTestResult Outcome of a connection test.
+type HomeAssistantTestResult struct {
+	// ErrorKind Kind of the failure; only without `ok`.
+	ErrorKind *HomeAssistantTestResultErrorKind `json:"errorKind,omitempty"`
+
+	// Message German text for the user.
+	Message string `json:"message"`
+	Ok      bool   `json:"ok"`
+
+	// Present True when somebody is home; only with `ok`.
+	Present *bool `json:"present,omitempty"`
+}
+
+// HomeAssistantTestResultErrorKind Kind of the failure; only without `ok`.
+type HomeAssistantTestResultErrorKind string
 
 // HourlyPoint One point of the day chart.
 type HourlyPoint struct {
@@ -873,7 +1084,7 @@ type KioskState struct {
 	// Output Connector name such as HDMI-A-1; empty means automatic.
 	Output string `json:"output"`
 
-	// PowerOn False while the night schedule or the test switch-off wants the monitor off. Agents and dashboards that predate this field treat a missing value as true.
+	// PowerOn False while the night schedule, the test switch-off or the absence of everybody (Home Assistant, if the setting asks for it) wants the monitor off. Agents and dashboards that predate this field treat a missing value as true.
 	PowerOn bool `json:"powerOn"`
 
 	// Rotation Rotation in degrees clockwise.
@@ -1198,6 +1409,12 @@ type UpdateCameraSettingsJSONRequestBody = CameraSettingsUpdate
 // UpdateDisplaySettingsJSONRequestBody defines body for UpdateDisplaySettings for application/json ContentType.
 type UpdateDisplaySettingsJSONRequestBody = DisplaySettings
 
+// UpdateHomeAssistantSettingsJSONRequestBody defines body for UpdateHomeAssistantSettings for application/json ContentType.
+type UpdateHomeAssistantSettingsJSONRequestBody = HomeAssistantSettingsUpdate
+
+// TestHomeAssistantJSONRequestBody defines body for TestHomeAssistant for application/json ContentType.
+type TestHomeAssistantJSONRequestBody = HomeAssistantSettingsUpdate
+
 // UpdateLayoutSettingsJSONRequestBody defines body for UpdateLayoutSettings for application/json ContentType.
 type UpdateLayoutSettingsJSONRequestBody = Layout
 
@@ -1233,6 +1450,9 @@ type ServerInterface interface {
 	// GetDashboardCamera Camera module for the dashboard
 	// (GET /api/v1/dashboard/camera)
 	GetDashboardCamera(w http.ResponseWriter, r *http.Request)
+	// GetDashboardHomeAssistant Home Assistant data for the dashboard
+	// (GET /api/v1/dashboard/homeassistant)
+	GetDashboardHomeAssistant(w http.ResponseWriter, r *http.Request)
 	// GetDashboardLayout Layout for the dashboard
 	// (GET /api/v1/dashboard/layout)
 	GetDashboardLayout(w http.ResponseWriter, r *http.Request)
@@ -1305,6 +1525,15 @@ type ServerInterface interface {
 	// UpdateDisplaySettings Change the display settings
 	// (PUT /api/v1/settings/display)
 	UpdateDisplaySettings(w http.ResponseWriter, r *http.Request)
+	// GetHomeAssistantSettings Home Assistant settings
+	// (GET /api/v1/settings/homeassistant)
+	GetHomeAssistantSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateHomeAssistantSettings Change the Home Assistant settings
+	// (PUT /api/v1/settings/homeassistant)
+	UpdateHomeAssistantSettings(w http.ResponseWriter, r *http.Request)
+	// TestHomeAssistant Test the connection to Home Assistant
+	// (POST /api/v1/settings/homeassistant/test)
+	TestHomeAssistant(w http.ResponseWriter, r *http.Request)
 	// GetLayoutSettings Dashboard layout
 	// (GET /api/v1/settings/layout)
 	GetLayoutSettings(w http.ResponseWriter, r *http.Request)
@@ -1455,6 +1684,20 @@ func (siw *ServerInterfaceWrapper) GetDashboardCamera(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDashboardCamera(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDashboardHomeAssistant operation middleware
+func (siw *ServerInterfaceWrapper) GetDashboardHomeAssistant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDashboardHomeAssistant(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1843,6 +2086,48 @@ func (siw *ServerInterfaceWrapper) UpdateDisplaySettings(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetHomeAssistantSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetHomeAssistantSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHomeAssistantSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateHomeAssistantSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateHomeAssistantSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateHomeAssistantSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestHomeAssistant operation middleware
+func (siw *ServerInterfaceWrapper) TestHomeAssistant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestHomeAssistant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetLayoutSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetLayoutSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -2101,6 +2386,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/bring", wrapper.UpdateBringSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/bring/lists", wrapper.GetBringLists)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/dashboard/bring", wrapper.GetDashboardBring)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/homeassistant", wrapper.GetHomeAssistantSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/homeassistant", wrapper.UpdateHomeAssistantSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/settings/homeassistant/test", wrapper.TestHomeAssistant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/dashboard/homeassistant", wrapper.GetDashboardHomeAssistant)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/camera", wrapper.GetCameraSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/camera", wrapper.UpdateCameraSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/dashboard/camera", wrapper.GetDashboardCamera)
@@ -2506,6 +2795,27 @@ type GetDashboardCameraResponseObject interface {
 type GetDashboardCamera200JSONResponse DashboardCamera
 
 func (response GetDashboardCamera200JSONResponse) VisitGetDashboardCameraResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDashboardHomeAssistantRequestObject struct {
+}
+
+type GetDashboardHomeAssistantResponseObject interface {
+	VisitGetDashboardHomeAssistantResponse(w http.ResponseWriter) error
+}
+
+type GetDashboardHomeAssistant200JSONResponse DashboardHomeAssistant
+
+func (response GetDashboardHomeAssistant200JSONResponse) VisitGetDashboardHomeAssistantResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3682,6 +3992,183 @@ func (response UpdateDisplaySettings403ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetHomeAssistantSettingsRequestObject struct {
+}
+
+type GetHomeAssistantSettingsResponseObject interface {
+	VisitGetHomeAssistantSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetHomeAssistantSettings200JSONResponse HomeAssistantSettings
+
+func (response GetHomeAssistantSettings200JSONResponse) VisitGetHomeAssistantSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHomeAssistantSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetHomeAssistantSettings401ApplicationProblemPlusJSONResponse) VisitGetHomeAssistantSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateHomeAssistantSettingsRequestObject struct {
+	Body *UpdateHomeAssistantSettingsJSONRequestBody
+}
+
+type UpdateHomeAssistantSettingsResponseObject interface {
+	VisitUpdateHomeAssistantSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateHomeAssistantSettings200JSONResponse HomeAssistantSettings
+
+func (response UpdateHomeAssistantSettings200JSONResponse) VisitUpdateHomeAssistantSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateHomeAssistantSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateHomeAssistantSettings400ApplicationProblemPlusJSONResponse) VisitUpdateHomeAssistantSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateHomeAssistantSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateHomeAssistantSettings401ApplicationProblemPlusJSONResponse) VisitUpdateHomeAssistantSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateHomeAssistantSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateHomeAssistantSettings403ApplicationProblemPlusJSONResponse) VisitUpdateHomeAssistantSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestHomeAssistantRequestObject struct {
+	Body *TestHomeAssistantJSONRequestBody
+}
+
+type TestHomeAssistantResponseObject interface {
+	VisitTestHomeAssistantResponse(w http.ResponseWriter) error
+}
+
+type TestHomeAssistant200JSONResponse HomeAssistantTestResult
+
+func (response TestHomeAssistant200JSONResponse) VisitTestHomeAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestHomeAssistant400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response TestHomeAssistant400ApplicationProblemPlusJSONResponse) VisitTestHomeAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestHomeAssistant401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response TestHomeAssistant401ApplicationProblemPlusJSONResponse) VisitTestHomeAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestHomeAssistant403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response TestHomeAssistant403ApplicationProblemPlusJSONResponse) VisitTestHomeAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetLayoutSettingsRequestObject struct {
 }
 
@@ -4149,6 +4636,9 @@ type StrictServerInterface interface {
 	// GetDashboardCamera Camera module for the dashboard
 	// (GET /api/v1/dashboard/camera)
 	GetDashboardCamera(ctx context.Context, request GetDashboardCameraRequestObject) (GetDashboardCameraResponseObject, error)
+	// GetDashboardHomeAssistant Home Assistant data for the dashboard
+	// (GET /api/v1/dashboard/homeassistant)
+	GetDashboardHomeAssistant(ctx context.Context, request GetDashboardHomeAssistantRequestObject) (GetDashboardHomeAssistantResponseObject, error)
 	// GetDashboardLayout Layout for the dashboard
 	// (GET /api/v1/dashboard/layout)
 	GetDashboardLayout(ctx context.Context, request GetDashboardLayoutRequestObject) (GetDashboardLayoutResponseObject, error)
@@ -4221,6 +4711,15 @@ type StrictServerInterface interface {
 	// UpdateDisplaySettings Change the display settings
 	// (PUT /api/v1/settings/display)
 	UpdateDisplaySettings(ctx context.Context, request UpdateDisplaySettingsRequestObject) (UpdateDisplaySettingsResponseObject, error)
+	// GetHomeAssistantSettings Home Assistant settings
+	// (GET /api/v1/settings/homeassistant)
+	GetHomeAssistantSettings(ctx context.Context, request GetHomeAssistantSettingsRequestObject) (GetHomeAssistantSettingsResponseObject, error)
+	// UpdateHomeAssistantSettings Change the Home Assistant settings
+	// (PUT /api/v1/settings/homeassistant)
+	UpdateHomeAssistantSettings(ctx context.Context, request UpdateHomeAssistantSettingsRequestObject) (UpdateHomeAssistantSettingsResponseObject, error)
+	// TestHomeAssistant Test the connection to Home Assistant
+	// (POST /api/v1/settings/homeassistant/test)
+	TestHomeAssistant(ctx context.Context, request TestHomeAssistantRequestObject) (TestHomeAssistantResponseObject, error)
 	// GetLayoutSettings Dashboard layout
 	// (GET /api/v1/settings/layout)
 	GetLayoutSettings(ctx context.Context, request GetLayoutSettingsRequestObject) (GetLayoutSettingsResponseObject, error)
@@ -4494,6 +4993,30 @@ func (sh *strictHandler) GetDashboardCamera(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDashboardCameraResponseObject); ok {
 		if err := validResponse.VisitGetDashboardCameraResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDashboardHomeAssistant operation middleware
+func (sh *strictHandler) GetDashboardHomeAssistant(w http.ResponseWriter, r *http.Request) {
+	var request GetDashboardHomeAssistantRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetDashboardHomeAssistant(ctx, request.(GetDashboardHomeAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDashboardHomeAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDashboardHomeAssistantResponseObject); ok {
+		if err := validResponse.VisitGetDashboardHomeAssistantResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5118,6 +5641,92 @@ func (sh *strictHandler) UpdateDisplaySettings(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateDisplaySettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateDisplaySettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHomeAssistantSettings operation middleware
+func (sh *strictHandler) GetHomeAssistantSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetHomeAssistantSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetHomeAssistantSettings(ctx, request.(GetHomeAssistantSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHomeAssistantSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHomeAssistantSettingsResponseObject); ok {
+		if err := validResponse.VisitGetHomeAssistantSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateHomeAssistantSettings operation middleware
+func (sh *strictHandler) UpdateHomeAssistantSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateHomeAssistantSettingsRequestObject
+
+	var body UpdateHomeAssistantSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateHomeAssistantSettings(ctx, request.(UpdateHomeAssistantSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateHomeAssistantSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateHomeAssistantSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateHomeAssistantSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestHomeAssistant operation middleware
+func (sh *strictHandler) TestHomeAssistant(w http.ResponseWriter, r *http.Request) {
+	var request TestHomeAssistantRequestObject
+
+	var body TestHomeAssistantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.TestHomeAssistant(ctx, request.(TestHomeAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestHomeAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestHomeAssistantResponseObject); ok {
+		if err := validResponse.VisitTestHomeAssistantResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

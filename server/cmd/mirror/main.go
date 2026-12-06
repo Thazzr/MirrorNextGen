@@ -23,6 +23,7 @@ import (
 	"github.com/thazzr/mirrornextgen/server/internal/camera"
 	"github.com/thazzr/mirrornextgen/server/internal/config"
 	"github.com/thazzr/mirrornextgen/server/internal/display"
+	"github.com/thazzr/mirrornextgen/server/internal/homeassistant"
 	"github.com/thazzr/mirrornextgen/server/internal/httpserver"
 	"github.com/thazzr/mirrornextgen/server/internal/icons"
 	"github.com/thazzr/mirrornextgen/server/internal/logbook"
@@ -115,8 +116,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		Location: time.Local,
 		Logger:   logger,
 	})
+	haSvc := homeassistant.New(homeassistant.Options{
+		HTTPClient: &http.Client{Timeout: 5 * time.Second},
+		Config: func() homeassistant.Config {
+			h := settingsStore.Get().HomeAssistant
+			return homeassistant.Config{URL: h.URL, Token: h.Token, EntityID: h.EntityID, DisplayOffWhenAway: h.DisplayOffWhenAway, RefreshSeconds: h.RefreshSeconds}
+		},
+		Now:    time.Now,
+		Logger: logger,
+	})
 	displayCtl := display.NewController(display.Options{
 		Schedule: func() display.Schedule { return settingsStore.Get().Display.Schedule },
+		Absent:   haSvc.Away,
 		Now:      time.Now,
 		Location: mirrorLocation(getenv("TZ")),
 	})
@@ -134,21 +145,22 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return 1
 	}
 	deps := api.Deps{
-		Build:    api.BuildInfo{Version: version, Commit: commit, BuildTime: buildTime},
-		Logger:   logger,
-		Admin:    admin,
-		Sessions: auth.NewSessions(time.Now),
-		Throttle: auth.NewThrottle(time.Now),
-		Settings: settingsStore,
-		Weather:  weatherSvc,
-		Bring:    bringSvc,
-		Calendar: calendarSvc,
-		Icons:    iconStore,
-		Display:  displayCtl,
-		Camera:   cameraSvc,
-		Logbook:  book,
-		Update:   update.New(cfg.ControlDir),
-		Now:      time.Now,
+		Build:         api.BuildInfo{Version: version, Commit: commit, BuildTime: buildTime},
+		Logger:        logger,
+		Admin:         admin,
+		Sessions:      auth.NewSessions(time.Now),
+		Throttle:      auth.NewThrottle(time.Now),
+		Settings:      settingsStore,
+		Weather:       weatherSvc,
+		Bring:         bringSvc,
+		HomeAssistant: haSvc,
+		Calendar:      calendarSvc,
+		Icons:         iconStore,
+		Display:       displayCtl,
+		Camera:        cameraSvc,
+		Logbook:       book,
+		Update:        update.New(cfg.ControlDir),
+		Now:           time.Now,
 	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
@@ -169,6 +181,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	cameraCtx, stopCamera := context.WithCancel(ctx)
 	defer stopCamera()
 	go cameraSvc.Run(cameraCtx)
+	haCtx, stopHA := context.WithCancel(ctx)
+	defer stopHA()
+	go haSvc.Run(haCtx)
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(listener) }()

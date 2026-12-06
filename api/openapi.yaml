@@ -540,6 +540,102 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardBring"
+  /api/v1/settings/homeassistant:
+    get:
+      operationId: getHomeAssistantSettings
+      summary: Home Assistant settings
+      description: >-
+        Returns the Home Assistant module settings. The access token never leaves the server;
+        `hasToken` tells whether one is stored.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The stored Home Assistant settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeAssistantSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: updateHomeAssistantSettings
+      summary: Change the Home Assistant settings
+      description: >-
+        Validates and stores the Home Assistant settings. An absent or empty `token` keeps the
+        stored one, `clearToken` deletes it. A new address requires the token to be sent again,
+        so a stored token never goes to another host silently. Invalid values answer 400 with
+        `errors` keyed by field name (`url`, `token`, `entityId`, `refreshSeconds`); nothing is
+        stored then.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HomeAssistantSettingsUpdate"
+      responses:
+        "200":
+          description: The stored Home Assistant settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeAssistantSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/settings/homeassistant/test:
+    post:
+      operationId: testHomeAssistant
+      summary: Test the connection to Home Assistant
+      description: >-
+        Fetches the sensor once with the sent values and reports the outcome; nothing is stored
+        and the dashboard data is not touched. The body holds the current form values; an empty
+        or absent `token` uses the stored one (same rules as the PUT, so a changed address needs
+        the token). Invalid values, or a missing address or token, answer 400 with `errors`
+        keyed by field name. A failed connection is a normal answer with `ok: false`.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HomeAssistantSettingsUpdate"
+      responses:
+        "200":
+          description: The outcome of the connection test.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeAssistantTestResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/dashboard/homeassistant:
+    get:
+      operationId: getDashboardHomeAssistant
+      summary: Home Assistant data for the dashboard
+      description: >-
+        Returns the notices, kitchen appliances, rooms and hot water state read from Home
+        Assistant. Public, because the dashboard reads it without a session; it carries
+        household information but neither the address, the token nor Home Assistant's raw
+        object. Failures are reported in the body (`error`), not as an HTTP error, so the other
+        dashboard areas stay visible.
+      responses:
+        "200":
+          description: The Home Assistant state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardHomeAssistant"
   /api/v1/settings/camera:
     get:
       operationId: getCameraSettings
@@ -1135,10 +1231,11 @@ components:
           type: boolean
         reason:
           type: string
-          enum: [schedule, test, always]
+          enum: [schedule, test, always, absent]
           description: >-
             `schedule` when a night schedule is in effect, `test` during the test
-            switch-off, `always` when there is no quiet time.
+            switch-off, `always` when there is no quiet time, `absent` while nobody is home
+            and the setting asks for the monitor to go off; test beats schedule beats absent.
         nextSwitchAt:
           type: string
           format: date-time
@@ -1188,7 +1285,8 @@ components:
         powerOn:
           type: boolean
           description: >-
-            False while the night schedule or the test switch-off wants the monitor off.
+            False while the night schedule, the test switch-off or the absence of everybody
+            (Home Assistant, if the setting asks for it) wants the monitor off.
             Agents and dashboards that predate this field treat a missing value as true.
     WeatherSettings:
       type: object
@@ -1353,6 +1451,174 @@ components:
         iconUrl:
           type: string
           description: Address of Bring!'s picture for the item; empty when none can be derived.
+    HomeAssistantSettings:
+      type: object
+      description: Home Assistant settings as the admin UI reads them; the token is never included.
+      required: [url, hasToken, entityId, displayOffWhenAway, refreshSeconds]
+      properties:
+        url:
+          type: string
+          description: Address of Home Assistant such as http://10.10.20.10:8123; empty switches the module off.
+        hasToken:
+          type: boolean
+          description: True when an access token is stored.
+        entityId:
+          type: string
+          description: Sensor to read, such as sensor.spiegel.
+        displayOffWhenAway:
+          type: boolean
+          description: Switches the monitor off while nobody is home.
+        refreshSeconds:
+          type: integer
+          minimum: 10
+          maximum: 300
+          description: Seconds between two fetches from Home Assistant.
+    HomeAssistantSettingsUpdate:
+      type: object
+      description: New Home Assistant settings, or the form values of a connection test.
+      required: [url, entityId, displayOffWhenAway, refreshSeconds]
+      properties:
+        url:
+          type: string
+        token:
+          type: string
+          maxLength: 1000
+          description: New access token; absent or empty keeps the stored one.
+        clearToken:
+          type: boolean
+          description: Deletes the stored token. Not combinable with a new `token`.
+        entityId:
+          type: string
+        displayOffWhenAway:
+          type: boolean
+        refreshSeconds:
+          type: integer
+          minimum: 10
+          maximum: 300
+    HomeAssistantTestResult:
+      type: object
+      description: Outcome of a connection test.
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+          description: German text for the user.
+        present:
+          type: boolean
+          description: True when somebody is home; only with `ok`.
+        errorKind:
+          type: string
+          enum: [unreachable, unauthorized, not_found, invalid]
+          description: Kind of the failure; only without `ok`.
+    DashboardHomeAssistant:
+      type: object
+      description: Home Assistant state for the dashboard.
+      required: [configured, hints, rooms]
+      properties:
+        configured:
+          type: boolean
+          description: False while address or token is missing; the dashboard then hides the module.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the data was fetched; present exactly when data is delivered.
+        error:
+          type: string
+          description: German message when no current data is available.
+        hints:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeAssistantHint"
+        dishwasher:
+          $ref: "#/components/schemas/HomeAssistantDishwasher"
+        oven:
+          $ref: "#/components/schemas/HomeAssistantOven"
+        doorbellAt:
+          type: string
+          format: date-time
+          description: When the doorbell rang last, while that is still worth showing.
+        rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeAssistantRoom"
+        hotWater:
+          $ref: "#/components/schemas/HomeAssistantHotWater"
+    HomeAssistantHint:
+      type: object
+      description: A notice from Home Assistant.
+      required: [type, level, text]
+      properties:
+        type:
+          type: string
+          description: >-
+            Identifier from Home Assistant such as rauch, fenster, tuer, heizung, internet, frost,
+            toner, batterie or backup; open to extension and may be empty.
+        level:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: 1 info, 2 important, 3 alarm.
+        text:
+          type: string
+    HomeAssistantDishwasher:
+      type: object
+      description: State of the dishwasher.
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [running, done]
+        endsAt:
+          type: string
+          format: date-time
+          description: Expected end of the program.
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+    HomeAssistantOven:
+      type: object
+      description: State of the oven.
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [on, hot]
+        temperature:
+          type: number
+          format: double
+          description: Degrees Celsius.
+    HomeAssistantRoom:
+      type: object
+      description: One heated room.
+      required: [name]
+      properties:
+        name:
+          type: string
+        current:
+          type: number
+          format: double
+          description: Current temperature in degrees Celsius.
+        target:
+          type: number
+          format: double
+          description: Target temperature in degrees Celsius.
+        status:
+          type: string
+          enum: [window, boost, fault]
+    HomeAssistantHotWater:
+      type: object
+      description: State of the hot water supply.
+      required: [ready]
+      properties:
+        ready:
+          type: boolean
+        temperature:
+          type: number
+          format: double
+          description: Degrees Celsius.
     CameraSettings:
       type: object
       description: Camera settings as the admin UI reads them; the stream address is never included.

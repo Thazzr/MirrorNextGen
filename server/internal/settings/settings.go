@@ -12,8 +12,9 @@ import (
 	"github.com/thazzr/mirrornextgen/server/internal/modules"
 )
 
-// SchemaVersion is the version of the settings file format. A file with any
-// other version is discarded, not migrated (nothing is deployed yet).
+// SchemaVersion is the version of the settings file format. A new section
+// needs no bump: a file without it loads with the section's defaults. A file
+// with any other version is set aside, not migrated.
 const SchemaVersion = 1
 
 // Messages of the field errors, keyed by field path in Validate.
