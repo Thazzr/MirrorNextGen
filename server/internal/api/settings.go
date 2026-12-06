@@ -48,12 +48,18 @@ func (s *Server) UpdateDisplaySettings(_ context.Context, request UpdateDisplayS
 // GetKioskState returns the target state the kiosk agent applies.
 func (s *Server) GetKioskState(_ context.Context, _ GetKioskStateRequestObject) (GetKioskStateResponseObject, error) {
 	d := s.settings.Get().Display
+	haRevision := ""
+	if s.homeassistant != nil {
+		haRevision = s.homeassistant.Revision()
+	}
 	return GetKioskState200JSONResponse{
 		Rotation:         KioskStateRotation(d.Rotation),
 		Output:           d.Output,
 		TestPattern:      d.TestPattern,
 		PowerOn:          s.display.PowerOn(),
 		SettingsRevision: s.settings.Revision(),
+
+		HomeAssistantRevision: haRevision,
 	}, nil
 }
 

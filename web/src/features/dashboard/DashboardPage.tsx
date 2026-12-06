@@ -7,11 +7,13 @@ import { Region } from './Region.tsx'
 import { DiagnoseOverlay } from './DiagnoseOverlay.tsx'
 import { RotatedViewport } from './RotatedViewport.tsx'
 import { useReloadOnNewBuild } from './useReloadOnNewBuild.ts'
+import { useRefreshOnHomeAssistantChange } from './useRefreshOnHomeAssistantChange.ts'
 import { useRefreshOnSettingsChange } from './useRefreshOnSettingsChange.ts'
 import { normalizeRotation, useBrowserRotation } from './useBrowserRotation.ts'
 import './dashboard.css'
 
-const kioskStateInterval = 5000
+// Also how fast a new Home Assistant state (a track change) reaches the mirror.
+const kioskStateInterval = 2000
 
 // Same as the server default: the mirror is never empty while the layout is not known yet or its request failed.
 const defaultLayout = {
@@ -40,6 +42,7 @@ export function DashboardPage() {
   })
 
   useRefreshOnSettingsChange(kioskState.data?.settingsRevision)
+  useRefreshOnHomeAssistantChange(kioskState.data?.homeAssistantRevision)
 
   const layoutQuery = useQuery({
     queryKey: ['dashboard', 'layout'],

@@ -63,6 +63,16 @@ describe('home assistant page', () => {
     expect(bar()).not.toBeInTheDocument()
   })
 
+  it('explains the polling interval as the fallback of the live connection', async () => {
+    arrange()
+    await open()
+    expect(
+      screen.getByText(
+        'Änderungen kommen über die Live-Verbindung sofort an. Zusätzlich fragt der Spiegel in diesem Abstand nach – als Rückfall, falls die Live-Verbindung nicht steht (10 bis 300 Sekunden).',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('shows the load error', async () => {
     arrange({ 'GET /api/v1/settings/homeassistant': () => problem(500, 'Kaputt') })
     renderWithProviders('/admin/homeassistant')

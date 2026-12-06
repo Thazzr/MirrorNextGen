@@ -1229,6 +1229,9 @@ type Info struct {
 
 // KioskState Target state of the screen as the kiosk agent applies it.
 type KioskState struct {
+	// HomeAssistantRevision Opaque value that changes when the Home Assistant data the dashboard shows changes; the dashboard then reloads the Zuhause and music modules. Agents ignore it.
+	HomeAssistantRevision string `json:"homeAssistantRevision"`
+
 	// Output Connector name such as HDMI-A-1; empty means automatic.
 	Output string `json:"output"`
 

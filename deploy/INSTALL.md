@@ -119,7 +119,7 @@ Der Spiegel liest einen einzigen Sensor aus Home Assistant (Vorgabe `sensor.spie
 1. **In Home Assistant:**
    - einen eigenen Benutzer „Spiegel“ **ohne Admin-Rechte** anlegen;
    - als dieser Benutzer unter Profil → Sicherheit ein **langlebiges Zugriffstoken** erzeugen.
-2. **Netz:** Der Pi muss Home Assistant auf Port 8123 erreichen. Liegen Spiegel und Home Assistant in verschiedenen VLANs, muss die Firewall Port 8123 vom Pi zu Home Assistant zulassen. Ein IPS darf die Abfrage alle 30 Sekunden nicht blockieren.
+2. **Netz:** Der Pi muss Home Assistant auf Port 8123 erreichen. Liegen Spiegel und Home Assistant in verschiedenen VLANs, muss die Firewall Port 8123 vom Pi zu Home Assistant zulassen. Der Spiegel hält dort zusätzlich eine dauerhafte WebSocket-Verbindung (`/api/websocket`) für Live-Änderungen; Firewall, IPS oder ein vorgeschalteter Proxy dürfen sie nicht blockieren oder nach kurzer Zeit trennen. Geht sie nicht, fragt der Spiegel nur im eingestellten Intervall (Vorgabe 30 Sekunden).
 3. **Am Spiegel:**
    - Admin → **Home Assistant**: Adresse (z. B. `http://10.10.20.10:8123`, ohne Pfad), Token und Sensor eintragen.
    - **Verbindung testen** muss „Verbunden – …“ melden; erst dann speichern.
@@ -147,11 +147,12 @@ Läuft die Abfrage nicht: Admin → Logbuch zeigt Wechsel zwischen „home assis
   - [ ] **Verbindung testen** meldet Erfolg.
   - [ ] Das Modul **Zuhause** zeigt echte Daten.
   - [ ] Heizung: Eine Handänderung am Thermostat zeigt in der Raumkachel die Hand und „bis …“ mit der richtigen Uhrzeit. Boost zeigt den Doppelpfeil, ein offenes Fenster das Fenstersymbol, ein ausgeschalteter Raum „aus“ mit abgeblendeter Temperatur. Steht die Heizung auf „weg“, erscheint über den Räumen „Abgesenkt – niemand zuhause“.
-  - [ ] Warmwasser: Der Speicher unter den Räumen zeigt die Temperatur aus Home Assistant. Der Füllstand passt zur Skala unter Admin → Home Assistant → Warmwasser (Vorgabe 20–60 °C). Ist das Wasser nicht bereit, erscheinen Füllung und „nicht bereit“ gelb. Eine geänderte Skala ist nach etwa 5 Sekunden am Spiegel.
+  - [ ] Live: Das Logbuch zeigt „home assistant live updates connected“. Ein Titelwechsel oder ein Klingeln erscheint nach etwa 1–3 Sekunden am Spiegel.
+  - [ ] Warmwasser: Der Speicher unter den Räumen zeigt die Temperatur aus Home Assistant. Der Füllstand passt zur Skala unter Admin → Home Assistant → Warmwasser (Vorgabe 20–60 °C). Ist das Wasser nicht bereit, erscheinen Füllung und „nicht bereit“ gelb. Eine geänderte Skala ist nach etwa 2 Sekunden am Spiegel.
   - [ ] Mit **Bildschirm aus, wenn niemand zuhause** und `anwesend: false` in Home Assistant geht der Monitor binnen etwa einer Minute aus, und das Logbuch zeigt „home assistant: nobody home“. Wieder anwesend: Der Monitor geht an.
   - [ ] Mit falscher Adresse bleibt der Monitor an, und das Modul zeigt die Fehlermeldung.
   - [ ] Musik: Eine laufende Wiedergabe erscheint mit Cover; die Zeit läuft im Sekundentakt; pausiert wird sie abgedunkelt und verschwindet nach der eingestellten Zeit; ein Radiosender zeigt „LIVE seit …“. Eine einzelne Wiedergabe steht quer: Cover links, Text rechts.
-- [ ] Eine Änderung unter Admin (z. B. ein Modul in der Anordnung verschieben) erscheint am Spiegel nach etwa 5 Sekunden.
+- [ ] Eine Änderung unter Admin (z. B. ein Modul in der Anordnung verschieben) erscheint am Spiegel nach etwa 2 Sekunden.
 - [ ] Bring!: Ein eigener Artikel ohne Bring!-Bild zeigt Bring!s Buchstabenbild. Erscheint nur der Buchstabe als Text, stimmt die angenommene Bildadresse nicht (bitte melden).
 
 Notiere Abweichungen, besonders den Namen des Ausgangs (z. B. `HDMI-A-1`) und welche Drehung zur Aufstellung deines Monitors passt.

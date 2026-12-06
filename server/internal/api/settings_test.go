@@ -77,11 +77,34 @@ func TestKioskStateIsPublicWithDefaults(t *testing.T) {
 		t.Error("settingsRevision missing")
 	}
 	got.SettingsRevision = ""
+	if got.HomeAssistantRevision == "" || !strings.Contains(rec.Body.String(), `"homeAssistantRevision":"`) {
+		t.Errorf("homeAssistantRevision missing in %s", rec.Body)
+	}
+	got.HomeAssistantRevision = ""
 	if got != (KioskState{PowerOn: true}) {
 		t.Errorf("defaults = %+v", got)
 	}
 	if !strings.Contains(rec.Body.String(), `"rotation":0`) || !strings.Contains(rec.Body.String(), `"powerOn":true`) {
 		t.Errorf("body %s must carry all fields", rec.Body)
+	}
+}
+
+func TestKioskStateCarriesHomeAssistantRevision(t *testing.T) {
+	e := newTestEnv(t)
+	revision := func() string {
+		rec := e.do(http.MethodGet, kioskPath, nil, opts{})
+		return decode[KioskState](t, rec).HomeAssistantRevision
+	}
+	first := revision()
+	if first == "" || revision() != first {
+		t.Fatalf("revision %q must be set and stable", first)
+	}
+	if first != e.haSvc.Revision() {
+		t.Errorf("state carries %q, service says %q", first, e.haSvc.Revision())
+	}
+	e.haSvc.Apply()
+	if revision() == first {
+		t.Error("revision did not change after the service state changed")
 	}
 }
 

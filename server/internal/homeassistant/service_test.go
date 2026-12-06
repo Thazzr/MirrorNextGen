@@ -59,6 +59,11 @@ func TestAwayNeedsSettingConfiguredAndAbsence(t *testing.T) {
 func TestRunFetchesAndApplyTriggersImmediateRefetch(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The live connection attempt (no WebSocket here) is not a fetch.
+		if r.URL.Path != "/api/states/sensor.spiegel" {
+			http.NotFound(w, r)
+			return
+		}
 		hits.Add(1)
 		_, _ = w.Write(fixture(t, "state_ok.json"))
 	}))

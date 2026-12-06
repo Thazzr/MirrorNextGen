@@ -1380,7 +1380,7 @@ components:
     KioskState:
       type: object
       description: Target state of the screen as the kiosk agent applies it.
-      required: [rotation, output, testPattern, powerOn, settingsRevision]
+      required: [rotation, output, testPattern, powerOn, settingsRevision, homeAssistantRevision]
       properties:
         rotation:
           type: integer
@@ -1403,6 +1403,11 @@ components:
           description: >-
             Opaque value that changes when stored settings change and on every server start.
             The dashboard reloads its data when it changes; older agents ignore the field.
+        homeAssistantRevision:
+          type: string
+          description: >-
+            Opaque value that changes when the Home Assistant data the dashboard shows changes;
+            the dashboard then reloads the Zuhause and music modules. Agents ignore it.
     WeatherSettings:
       type: object
       description: Weather settings as the admin UI reads them; the API key is never included.

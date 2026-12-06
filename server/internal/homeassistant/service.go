@@ -2,17 +2,25 @@ package homeassistant
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"reflect"
+	"strconv"
 	"sync"
 	"time"
 )
 
 // minInterval is the shortest wait between two fetches.
 const minInterval = 10 * time.Second
+
+// minLiveGap is the shortest time between two fetches that live events
+// trigger; events in between collapse into one fetch of the latest state.
+const minLiveGap = time.Second
 
 // Options configure a Service.
 type Options struct {
@@ -32,6 +40,17 @@ type Service struct {
 	now    func() time.Time
 	log    *slog.Logger
 	wake   chan struct{}
+	// nudge asks for a fetch without dropping the last result (live events).
+	nudge chan struct{}
+	// liveApply tells the live connection that the settings changed.
+	liveApply chan struct{}
+	// Live connection timings; tests shorten them.
+	liveBackoffMin, liveBackoffMax, liveFatalWait time.Duration
+	liveHTTP                                      *http.Client
+	// lastNudged is when the last event-triggered fetch started (Run only).
+	lastNudged time.Time
+
+	revBase string
 
 	mu   sync.Mutex
 	last Result
@@ -43,11 +62,28 @@ type Service struct {
 	lastKind              Kind
 	presenceKnown         bool
 	lastAway              bool
+	// Live connection log state, same idea as above.
+	liveKnown, liveUp bool
+	liveKind          string
+	// revCount rises with every change of what the dashboard shows.
+	revCount uint64
 }
 
 // New returns a Service.
 func New(o Options) *Service {
-	s := &Service{client: NewClient(o.HTTPClient), config: o.Config, now: o.Now, log: o.Logger, wake: make(chan struct{}, 1)}
+	s := &Service{client: NewClient(o.HTTPClient), config: o.Config, now: o.Now, log: o.Logger,
+		wake: make(chan struct{}, 1), nudge: make(chan struct{}, 1), liveApply: make(chan struct{}, 1),
+		liveBackoffMin: time.Second, liveBackoffMax: time.Minute, liveFatalWait: 5 * time.Minute,
+		revBase: newRevisionBase()}
+	// Same rule as for REST: no redirects, so the token cannot reach another target. No overall timeout,
+	// the connection lives for hours; the handshake has its own.
+	s.liveHTTP = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if o.HTTPClient != nil {
+		cp := *o.HTTPClient
+		cp.Timeout = 0
+		cp.CheckRedirect = s.liveHTTP.CheckRedirect
+		s.liveHTTP = &cp
+	}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -65,9 +101,51 @@ func (s *Service) Apply() {
 	s.gen++
 	s.reachKnown, s.lastKind = false, ""
 	s.presenceKnown = false
+	s.liveKnown, s.liveKind = false, ""
+	s.revCount++
 	s.mu.Unlock()
+	for _, c := range []chan struct{}{s.wake, s.liveApply} {
+		select {
+		case c <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func newRevisionBase() string {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		// Never expected; a time-based value still differs per start.
+		return strconv.FormatInt(time.Now().UnixNano(), 16)
+	}
+	return hex.EncodeToString(b)
+}
+
+// Revision is an opaque value that changes when what the dashboard shows
+// changes: a random value per start plus a counter. It tells nothing about
+// the content.
+func (s *Service) Revision() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.revBase + "-" + strconv.FormatUint(s.revCount, 10)
+}
+
+// sameContent compares what the dashboard can show; timestamps do not count.
+func sameContent(a, b Result) bool {
+	if a.OK != b.OK || a.Away != b.Away || a.Version != b.Version {
+		return false
+	}
+	if (a.Err == nil) != (b.Err == nil) || (a.Err != nil && (a.Err.Kind != b.Err.Kind || a.Err.Message != b.Err.Message)) {
+		return false
+	}
+	return reflect.DeepEqual(a.Data, b.Data)
+}
+
+// Notify asks for a fetch soon without dropping the last result. Events
+// that come close together lead to one fetch. It never blocks.
+func (s *Service) Notify() {
 	select {
-	case s.wake <- struct{}{}:
+	case s.nudge <- struct{}{}:
 	default:
 	}
 }
@@ -93,6 +171,11 @@ func (s *Service) Test(ctx context.Context, cfg Config) (State, error) {
 
 // Run polls until ctx ends; the caller owns the goroutine.
 func (s *Service) Run(ctx context.Context) {
+	liveCtx, stopLive := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() { defer wg.Done(); s.runLive(liveCtx) }()
+	defer func() { stopLive(); wg.Wait() }()
 	for {
 		wait := s.poll(ctx)
 		if ctx.Err() != nil {
@@ -112,11 +195,40 @@ func (s *Service) Run(ctx context.Context) {
 			return
 		case <-s.wake:
 		case <-fire:
+		case <-s.nudge:
+			if !s.throttleNudge(ctx) {
+				if timer != nil {
+					timer.Stop()
+				}
+				return
+			}
 		}
 		if timer != nil {
 			timer.Stop()
 		}
 	}
+}
+
+// throttleNudge waits until the last event-triggered fetch is minLiveGap
+// ago. Further events meanwhile are absorbed: the fetch that follows sees
+// the latest state. It returns false when ctx ended.
+func (s *Service) throttleNudge(ctx context.Context) bool {
+	if d := minLiveGap - time.Since(s.lastNudged); d > 0 && !s.lastNudged.IsZero() {
+		t := time.NewTimer(d)
+		defer t.Stop()
+		select {
+		case <-ctx.Done():
+			return false
+		case <-s.wake:
+		case <-t.C:
+		}
+	}
+	select {
+	case <-s.nudge:
+	default:
+	}
+	s.lastNudged = time.Now()
+	return true
 }
 
 // poll does one pass and returns how long to wait for the next; 0 means
@@ -158,15 +270,23 @@ func (s *Service) store(gen uint64, cfg Config, interval time.Duration, st State
 			e = &Error{Kind: KindInvalid, Message: MsgInvalid}
 		}
 		res.Err = e
-		s.last = res
+		s.setLast(res)
 		s.logFailure(cfg, e)
 		return
 	}
 	res.OK, res.Away = true, st.Away
 	data := st.Data
 	res.Data, res.DataAt = &data, now
-	s.last = res
+	s.setLast(res)
 	s.logSuccess(cfg, st)
+}
+
+// setLast stores res and counts a change of content; the caller holds s.mu.
+func (s *Service) setLast(res Result) {
+	if !sameContent(s.last, res) {
+		s.revCount++
+	}
+	s.last = res
 }
 
 // host is the only part of the address that may appear in a log line.
