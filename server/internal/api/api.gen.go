@@ -218,6 +218,30 @@ func (e HomeAssistantDishwasherState) Valid() bool {
 	}
 }
 
+// Defines values for HomeAssistantHeatingPresence.
+const (
+	HomeAssistantHeatingPresenceAway  HomeAssistantHeatingPresence = "away"
+	HomeAssistantHeatingPresenceGuest HomeAssistantHeatingPresence = "guest"
+	HomeAssistantHeatingPresenceHome  HomeAssistantHeatingPresence = "home"
+	HomeAssistantHeatingPresenceOff   HomeAssistantHeatingPresence = "off"
+)
+
+// Valid indicates whether the value is a known member of the HomeAssistantHeatingPresence enum.
+func (e HomeAssistantHeatingPresence) Valid() bool {
+	switch e {
+	case HomeAssistantHeatingPresenceAway:
+		return true
+	case HomeAssistantHeatingPresenceGuest:
+		return true
+	case HomeAssistantHeatingPresenceHome:
+		return true
+	case HomeAssistantHeatingPresenceOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HomeAssistantOvenState.
 const (
 	Hot HomeAssistantOvenState = "hot"
@@ -230,6 +254,27 @@ func (e HomeAssistantOvenState) Valid() bool {
 	case Hot:
 		return true
 	case On:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HomeAssistantRoomMode.
+const (
+	HomeAssistantRoomModeAuto   HomeAssistantRoomMode = "auto"
+	HomeAssistantRoomModeManual HomeAssistantRoomMode = "manual"
+	HomeAssistantRoomModeOff    HomeAssistantRoomMode = "off"
+)
+
+// Valid indicates whether the value is a known member of the HomeAssistantRoomMode enum.
+func (e HomeAssistantRoomMode) Valid() bool {
+	switch e {
+	case HomeAssistantRoomModeAuto:
+		return true
+	case HomeAssistantRoomModeManual:
+		return true
+	case HomeAssistantRoomModeOff:
 		return true
 	default:
 		return false
@@ -831,8 +876,11 @@ type DashboardHomeAssistant struct {
 	DoorbellAt *time.Time `json:"doorbellAt,omitempty"`
 
 	// Error German message when no current data is available.
-	Error *string             `json:"error,omitempty"`
-	Hints []HomeAssistantHint `json:"hints"`
+	Error *string `json:"error,omitempty"`
+
+	// Heating State of the heating as a whole.
+	Heating *HomeAssistantHeating `json:"heating,omitempty"`
+	Hints   []HomeAssistantHint   `json:"hints"`
 
 	// HotWater State of the hot water supply.
 	HotWater *HomeAssistantHotWater `json:"hotWater,omitempty"`
@@ -987,6 +1035,15 @@ type HomeAssistantDishwasher struct {
 // HomeAssistantDishwasherState defines model for HomeAssistantDishwasher.State.
 type HomeAssistantDishwasherState string
 
+// HomeAssistantHeating State of the heating as a whole.
+type HomeAssistantHeating struct {
+	// Presence Presence mode of the heating; `away` means the setback is active. Absent when unknown.
+	Presence *HomeAssistantHeatingPresence `json:"presence,omitempty"`
+}
+
+// HomeAssistantHeatingPresence Presence mode of the heating; `away` means the setback is active. Absent when unknown.
+type HomeAssistantHeatingPresence string
+
 // HomeAssistantHint A notice from Home Assistant.
 type HomeAssistantHint struct {
 	// Level 1 info, 2 important, 3 alarm.
@@ -1018,16 +1075,39 @@ type HomeAssistantOvenState string
 
 // HomeAssistantRoom One heated room.
 type HomeAssistantRoom struct {
+	// Boost Boost is active.
+	Boost bool `json:"boost"`
+
 	// Current Current temperature in degrees Celsius.
-	Current *float64                 `json:"current,omitempty"`
-	Name    string                   `json:"name"`
-	Status  *HomeAssistantRoomStatus `json:"status,omitempty"`
+	Current *float64 `json:"current,omitempty"`
+
+	// Fault The room does not get warm although it is heated.
+	Fault bool `json:"fault"`
+
+	// Heating The valve is open right now.
+	Heating bool `json:"heating"`
+
+	// Mode Heating mode of the room; absent when Home Assistant reports none or an unknown one.
+	Mode *HomeAssistantRoomMode `json:"mode,omitempty"`
+	Name string                 `json:"name"`
+
+	// OverrideUntil End of a manual change; present only when Home Assistant reports one.
+	OverrideUntil *time.Time `json:"overrideUntil,omitempty"`
+
+	// Status Deprecated, kept for older dashboards; the booleans below are authoritative.
+	Status *HomeAssistantRoomStatus `json:"status,omitempty"`
 
 	// Target Target temperature in degrees Celsius.
 	Target *float64 `json:"target,omitempty"`
+
+	// Window Heating is paused because a window is open.
+	Window bool `json:"window"`
 }
 
-// HomeAssistantRoomStatus defines model for HomeAssistantRoom.Status.
+// HomeAssistantRoomMode Heating mode of the room; absent when Home Assistant reports none or an unknown one.
+type HomeAssistantRoomMode string
+
+// HomeAssistantRoomStatus Deprecated, kept for older dashboards; the booleans below are authoritative.
 type HomeAssistantRoomStatus string
 
 // HomeAssistantSettings Home Assistant settings as the admin UI reads them; the token is never included.

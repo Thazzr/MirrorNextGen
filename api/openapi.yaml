@@ -1662,6 +1662,8 @@ components:
             $ref: "#/components/schemas/HomeAssistantRoom"
         hotWater:
           $ref: "#/components/schemas/HomeAssistantHotWater"
+        heating:
+          $ref: "#/components/schemas/HomeAssistantHeating"
     MusicSettings:
       type: object
       description: Settings of the music module.
@@ -1791,7 +1793,7 @@ components:
     HomeAssistantRoom:
       type: object
       description: One heated room.
-      required: [name]
+      required: [name, heating, boost, window, fault]
       properties:
         name:
           type: string
@@ -1806,6 +1808,35 @@ components:
         status:
           type: string
           enum: [window, boost, fault]
+          description: Deprecated, kept for older dashboards; the booleans below are authoritative.
+        mode:
+          type: string
+          enum: [auto, manual, off]
+          description: Heating mode of the room; absent when Home Assistant reports none or an unknown one.
+        overrideUntil:
+          type: string
+          format: date-time
+          description: End of a manual change; present only when Home Assistant reports one.
+        heating:
+          type: boolean
+          description: The valve is open right now.
+        boost:
+          type: boolean
+          description: Boost is active.
+        window:
+          type: boolean
+          description: Heating is paused because a window is open.
+        fault:
+          type: boolean
+          description: The room does not get warm although it is heated.
+    HomeAssistantHeating:
+      type: object
+      description: State of the heating as a whole.
+      properties:
+        presence:
+          type: string
+          enum: [home, away, guest, off]
+          description: Presence mode of the heating; `away` means the setback is active. Absent when unknown.
     HomeAssistantHotWater:
       type: object
       description: State of the hot water supply.

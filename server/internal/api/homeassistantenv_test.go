@@ -29,6 +29,8 @@ const (
 	haModeVersion2
 	// haModeRich answers a state with every optional field set (see richState).
 	haModeRich
+	// haModeHeating answers a state with the heating fields of rooms and the household.
+	haModeHeating
 	// haModeMusic answers the standard state plus a music list (see musicState).
 	haModeMusic
 	// haModeMusicSparse answers one playing item with empty optional texts and no rooms.
@@ -114,6 +116,8 @@ func newFakeHA(t *testing.T) *fakeHA {
 			status, body = http.StatusOK, haFixture(t, "broken.json")
 		case haModeRich:
 			status, body = http.StatusOK, richState(f.now())
+		case haModeHeating:
+			status, body = http.StatusOK, heatingState()
 		case haModeMusic:
 			status, body = http.StatusOK, musicState(f.now(), string(ok))
 		case haModeMusicSparse:
@@ -193,6 +197,20 @@ func richState(now time.Time) []byte {
 			{"name":"Küche","ist":21.0,"soll":21.0,"status":"boost"},
 			{"name":"Flur","ist":19.0,"soll":20.0,"status":"stoerung"},
 			{"name":"Büro","ist":22.0,"soll":22.0,"status":null}]
+	}}`)
+}
+
+// heatingState has rooms with the newer heating fields (and one with the old
+// status only), plus the presence of the heating.
+func heatingState() []byte {
+	return []byte(`{"entity_id":"sensor.spiegel","state":"1","attributes":{
+		"version":1,"anwesend":true,
+		"heizung":{"anwesenheit":"weg"},
+		"raeume":[
+			{"name":"Wohnzimmer","ist":21.0,"soll":22.0,"modus":"manuell","override_bis":"2026-12-06T20:30:00+01:00","heizt":true,"boost":false,"fenster":false,"stoerung":false},
+			{"name":"Bad","ist":20.0,"soll":22.0,"modus":"aus","heizt":"ja"},
+			{"name":"Küche","ist":21.0,"soll":21.0,"status":"fenster"},
+			{"name":"Büro","ist":22.0,"soll":22.0,"modus":"auto","boost":true,"stoerung":true}]
 	}}`)
 }
 

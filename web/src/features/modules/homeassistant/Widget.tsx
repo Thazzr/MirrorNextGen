@@ -5,7 +5,8 @@ import {
   type DashboardHomeAssistant,
   type HomeAssistantRoom,
 } from './api.ts'
-import { hintIcon, roomStatus, rowIcons } from './icons.ts'
+import { hintIcon, rowIcons } from './icons.ts'
+import { roomBadge } from './roomBadge.ts'
 import './homeassistant.css'
 
 const NBSP = ' '
@@ -53,22 +54,24 @@ function rowsOf(data: DashboardHomeAssistant): Row[] {
 }
 
 function Room({ room }: { room: HomeAssistantRoom }) {
-  const status = room.status ? roomStatus[room.status] : undefined
+  const badge = roomBadge(room)
+  const dim = badge?.dim ? ' mirror-home__room-temperature--dim' : ''
   return (
     <li className="mirror-home__room">
       <span className="mirror-home__room-name">{room.name}</span>
-      <span className="mirror-home__room-temperature">
+      <span className={`mirror-home__room-temperature${dim}`}>
         <strong>{room.current !== undefined ? `${roomTemperature.format(room.current)}°` : '–'}</strong>
         {room.target !== undefined && <small>{`/ ${targetTemperature.format(room.target)}°`}</small>}
-        {status && (
+        {badge?.icon && (
           <i
-            className={`bi bi-${status.icon} mirror-home__room-status mirror-home__room-status--${room.status}`}
+            className={`bi bi-${badge.icon} mirror-home__room-status${badge.alert ? ' mirror-home__room-status--alert' : ''}`}
             role="img"
-            aria-label={status.label}
-            title={status.label}
+            aria-label={badge.label}
+            title={badge.label}
           />
         )}
       </span>
+      {badge?.text && <span className="mirror-home__room-note">{badge.text}</span>}
     </li>
   )
 }
@@ -128,6 +131,9 @@ export function HomeAssistantWidget() {
             </li>
           ))}
         </ul>
+      )}
+      {data.rooms.length > 0 && data.heating?.presence === 'away' && (
+        <p className="mirror-home__setback">Abgesenkt – niemand zuhause</p>
       )}
       {data.rooms.length > 0 && (
         <ul

@@ -1105,6 +1105,7 @@ export interface components {
             doorbellAt?: string;
             rooms: components["schemas"]["HomeAssistantRoom"][];
             hotWater?: components["schemas"]["HomeAssistantHotWater"];
+            heating?: components["schemas"]["HomeAssistantHeating"];
         };
         /** @description Settings of the music module. */
         MusicSettings: {
@@ -1202,8 +1203,37 @@ export interface components {
              * @description Target temperature in degrees Celsius.
              */
             target?: number;
-            /** @enum {string} */
+            /**
+             * @description Deprecated, kept for older dashboards; the booleans below are authoritative.
+             * @enum {string}
+             */
             status?: "window" | "boost" | "fault";
+            /**
+             * @description Heating mode of the room; absent when Home Assistant reports none or an unknown one.
+             * @enum {string}
+             */
+            mode?: "auto" | "manual" | "off";
+            /**
+             * Format: date-time
+             * @description End of a manual change; present only when Home Assistant reports one.
+             */
+            overrideUntil?: string;
+            /** @description The valve is open right now. */
+            heating: boolean;
+            /** @description Boost is active. */
+            boost: boolean;
+            /** @description Heating is paused because a window is open. */
+            window: boolean;
+            /** @description The room does not get warm although it is heated. */
+            fault: boolean;
+        };
+        /** @description State of the heating as a whole. */
+        HomeAssistantHeating: {
+            /**
+             * @description Presence mode of the heating; `away` means the setback is active. Absent when unknown.
+             * @enum {string}
+             */
+            presence?: "home" | "away" | "guest" | "off";
         };
         /** @description State of the hot water supply. */
         HomeAssistantHotWater: {
