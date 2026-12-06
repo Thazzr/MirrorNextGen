@@ -61,6 +61,7 @@ var directory = []definition{
 	{instances: calendarInstances},
 	{key: "wifi", name: "WLAN-QR-Code"},
 	{key: "bring", name: "Bring!-Einkaufsliste"},
+	{key: "homeassistant", name: "Zuhause"},
 }
 
 // Available returns all modules that currently exist, in directory order.

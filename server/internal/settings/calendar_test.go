@@ -315,6 +315,7 @@ func TestCalendarModulesAreListedWithNames(t *testing.T) {
 		{Key: "calendar:schichten", Name: "Schichten: Dienstplan"},
 		{Key: "wifi", Name: "WLAN-QR-Code"},
 		{Key: "bring", Name: "Bring!-Einkaufsliste"},
+		{Key: "homeassistant", Name: "Zuhause"},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Available = %v", got)

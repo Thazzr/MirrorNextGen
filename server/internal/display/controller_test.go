@@ -91,3 +91,57 @@ func TestTestOffFallsBackToTheScheduleAfterwards(t *testing.T) {
 		t.Errorf("after the test the schedule must apply again: %+v", st)
 	}
 }
+
+func TestStatusAbsence(t *testing.T) {
+	night := Schedule{Enabled: true, OffTime: "23:00", OnTime: "06:00"}
+	tests := []struct {
+		name       string
+		sched      Schedule
+		now        string
+		absent     func() bool
+		testOff    bool
+		wantOn     bool
+		wantReason Reason
+		wantNext   string // "" = none
+	}{
+		{"absent without schedule", Schedule{}, "2026-11-14 12:00:00", func() bool { return true }, false, false, ReasonAbsent, ""},
+		{"absent during schedule off", night, "2026-11-15 01:00:00", func() bool { return true }, false, false, ReasonSchedule, "2026-11-15 06:00:00"},
+		{"absent while schedule says on", night, "2026-11-14 12:00:00", func() bool { return true }, false, false, ReasonAbsent, "2026-11-14 23:00:00"},
+		{"test off beats absence", night, "2026-11-14 12:00:00", func() bool { return true }, true, false, ReasonTest, "2026-11-14 23:00:00"},
+		{"not absent", night, "2026-11-14 12:00:00", func() bool { return false }, false, true, ReasonSchedule, "2026-11-14 23:00:00"},
+		{"nil Absent", Schedule{}, "2026-11-14 12:00:00", nil, false, true, ReasonAlways, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &clock{local(t, tt.now)}
+			ctl := NewController(Options{Schedule: func() Schedule { return tt.sched }, Now: c.now, Location: berlin(t), Absent: tt.absent})
+			if tt.testOff {
+				ctl.TestOff()
+			}
+			st := ctl.Status()
+			if st.PowerOn != tt.wantOn || st.Reason != tt.wantReason {
+				t.Fatalf("status = on %v reason %q, want %v %q", st.PowerOn, st.Reason, tt.wantOn, tt.wantReason)
+			}
+			switch {
+			case tt.wantNext == "" && st.NextSwitchAt != nil:
+				t.Errorf("NextSwitchAt = %v, want none", st.NextSwitchAt)
+			case tt.wantNext != "" && (st.NextSwitchAt == nil || !st.NextSwitchAt.Equal(local(t, tt.wantNext))):
+				t.Errorf("NextSwitchAt = %v, want %s", st.NextSwitchAt, tt.wantNext)
+			}
+		})
+	}
+}
+
+func TestAbsentIsNotAskedWhenMonitorIsAlreadyOff(t *testing.T) {
+	c := &clock{local(t, "2026-11-15 01:00:00")}
+	asked := false
+	ctl := NewController(Options{
+		Schedule: func() Schedule { return Schedule{Enabled: true, OffTime: "23:00", OnTime: "06:00"} },
+		Now:      c.now, Location: berlin(t),
+		Absent: func() bool { asked = true; return true },
+	})
+	ctl.Status()
+	if asked {
+		t.Error("Absent called although the schedule already switches off")
+	}
+}

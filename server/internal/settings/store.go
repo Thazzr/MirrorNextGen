@@ -232,6 +232,17 @@ func (s *Store) UpdateCamera(u CameraUpdate) (CameraSettings, map[string]string,
 	return cur.Camera, errs, err
 }
 
+// UpdateHomeAssistant merges u into the Home Assistant section (see
+// HomeAssistantUpdate for the secret rules), validates and stores it.
+func (s *Store) UpdateHomeAssistant(u HomeAssistantUpdate) (HomeAssistantSettings, map[string]string, error) {
+	cur, errs, err := s.update("homeassistant", func(next *Settings) map[string]string {
+		h, errs := u.apply(next.HomeAssistant)
+		next.HomeAssistant = h
+		return errs
+	})
+	return cur.HomeAssistant, errs, err
+}
+
 // update applies mutate to a copy of the settings, validates it and writes
 // it. It returns the state after the call (unchanged on field errors or I/O
 // failure) and field errors with the section prefix removed.
@@ -289,4 +300,29 @@ func (s *Store) DraftCalendar(u CalendarUpdate) (CalendarSettings, map[string]st
 		return CalendarSettings{}, fieldErrs
 	}
 	return next.Calendar, nil
+}
+
+// DraftHomeAssistant applies u to the stored Home Assistant section without
+// storing anything and returns the result with its field errors (without
+// section prefix). The connection test uses it to check "sent or stored"
+// values.
+func (s *Store) DraftHomeAssistant(u HomeAssistantUpdate) (HomeAssistantSettings, map[string]string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h, errs := u.apply(s.cur.HomeAssistant)
+	if errs != nil {
+		return HomeAssistantSettings{}, errs
+	}
+	next := s.cur.clone()
+	next.HomeAssistant = h
+	fieldErrs := map[string]string{}
+	for path, msg := range next.validate(s.iconExists) {
+		if strings.HasPrefix(path, "homeassistant.") {
+			fieldErrs[trimSection(path)] = msg
+		}
+	}
+	if len(fieldErrs) > 0 {
+		return HomeAssistantSettings{}, fieldErrs
+	}
+	return h, nil
 }
