@@ -58,6 +58,7 @@ func TestValidateLayout(t *testing.T) {
 	}{
 		{"all empty", Layout{}, nil},
 		{"valid", Layout{TopLeft: []string{"clock"}, Middle: []string{"weather", "wifi"}}, nil},
+		{"music is a module", Layout{BottomLeft: []string{"homeassistant", "music"}}, nil},
 		{"unknown key", Layout{TopRight: []string{"clock", "nope"}},
 			map[string]string{"topRight": "Unbekanntes Modul „nope“."}},
 		{"duplicate within region", Layout{Middle: []string{"clock", "clock"}},

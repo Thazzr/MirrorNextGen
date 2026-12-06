@@ -368,6 +368,42 @@ func (e LogbookEntryLevel) Valid() bool {
 	}
 }
 
+// Defines values for MusicItemKind.
+const (
+	Live  MusicItemKind = "live"
+	Track MusicItemKind = "track"
+)
+
+// Valid indicates whether the value is a known member of the MusicItemKind enum.
+func (e MusicItemKind) Valid() bool {
+	switch e {
+	case Live:
+		return true
+	case Track:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MusicItemState.
+const (
+	Paused  MusicItemState = "paused"
+	Playing MusicItemState = "playing"
+)
+
+// Valid indicates whether the value is a known member of the MusicItemState enum.
+func (e MusicItemState) Valid() bool {
+	switch e {
+	case Paused:
+		return true
+	case Playing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpdateStatusState.
 const (
 	UpdateStatusStateFailed    UpdateStatusState = "failed"
@@ -806,6 +842,21 @@ type DashboardHomeAssistant struct {
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
 }
 
+// DashboardMusic Music state for the dashboard.
+type DashboardMusic struct {
+	// Error German message when no current data is available.
+	Error *string `json:"error,omitempty"`
+
+	// Items At most four playbacks, playing first as Home Assistant sorted them; may be empty.
+	Items []MusicItem `json:"items"`
+
+	// MaxHeight Highest height of the module in CSS pixels (see the settings).
+	MaxHeight int `json:"maxHeight"`
+
+	// RefreshSeconds Interval of the Home Assistant polling; the widget reloads at this pace.
+	RefreshSeconds int `json:"refreshSeconds"`
+}
+
 // DashboardWeather Weather state for the dashboard.
 type DashboardWeather struct {
 	// Configured False while location or API key is missing; the dashboard then hides the weather.
@@ -1140,6 +1191,50 @@ type ModuleInfo struct {
 	Name string `json:"name"`
 }
 
+// MusicItem One playback; a group of rooms playing the same is one item.
+type MusicItem struct {
+	Album  *string `json:"album,omitempty"`
+	Artist *string `json:"artist,omitempty"`
+
+	// CoverId Opaque id for the cover endpoint; only with `hasCover`.
+	CoverId *string `json:"coverId,omitempty"`
+
+	// Duration Length of the track in seconds.
+	Duration *float64 `json:"duration,omitempty"`
+	HasCover bool     `json:"hasCover"`
+
+	// Kind A live stream (radio) has no duration or position.
+	Kind MusicItemKind `json:"kind"`
+
+	// Position Position in seconds, valid at `positionAt`.
+	Position   *float64   `json:"position,omitempty"`
+	PositionAt *time.Time `json:"positionAt,omitempty"`
+	Rooms      []string   `json:"rooms"`
+
+	// Since Since when the playback is in this state (earliest of a group).
+	Since  *time.Time     `json:"since,omitempty"`
+	Source *string        `json:"source,omitempty"`
+	State  MusicItemState `json:"state"`
+
+	// Title May be empty.
+	Title string `json:"title"`
+}
+
+// MusicItemKind A live stream (radio) has no duration or position.
+type MusicItemKind string
+
+// MusicItemState defines model for MusicItem.State.
+type MusicItemState string
+
+// MusicSettings Settings of the music module.
+type MusicSettings struct {
+	// MaxHeight Highest height of the module in CSS pixels; it fills the width of its region and is as high as wide, at most this high.
+	MaxHeight int `json:"maxHeight"`
+
+	// PausedHideMinutes Minutes after which paused playback disappears; 0 hides paused playback at once.
+	PausedHideMinutes int `json:"pausedHideMinutes"`
+}
+
 // PasswordRequest A password to set or to sign in with.
 type PasswordRequest struct {
 	Password string `json:"password"`
@@ -1418,6 +1513,9 @@ type TestHomeAssistantJSONRequestBody = HomeAssistantSettingsUpdate
 // UpdateLayoutSettingsJSONRequestBody defines body for UpdateLayoutSettings for application/json ContentType.
 type UpdateLayoutSettingsJSONRequestBody = Layout
 
+// UpdateMusicSettingsJSONRequestBody defines body for UpdateMusicSettings for application/json ContentType.
+type UpdateMusicSettingsJSONRequestBody = MusicSettings
+
 // UpdateWeatherSettingsJSONRequestBody defines body for UpdateWeatherSettings for application/json ContentType.
 type UpdateWeatherSettingsJSONRequestBody = WeatherSettingsUpdate
 
@@ -1456,6 +1554,12 @@ type ServerInterface interface {
 	// GetDashboardLayout Layout for the dashboard
 	// (GET /api/v1/dashboard/layout)
 	GetDashboardLayout(w http.ResponseWriter, r *http.Request)
+	// GetDashboardMusic Music data for the dashboard
+	// (GET /api/v1/dashboard/music)
+	GetDashboardMusic(w http.ResponseWriter, r *http.Request)
+	// GetMusicCover Cover picture of a playback
+	// (GET /api/v1/dashboard/music/cover/{coverId})
+	GetMusicCover(w http.ResponseWriter, r *http.Request, coverId string)
 	// GetDashboardWeather Weather for the dashboard
 	// (GET /api/v1/dashboard/weather)
 	GetDashboardWeather(w http.ResponseWriter, r *http.Request)
@@ -1540,6 +1644,12 @@ type ServerInterface interface {
 	// UpdateLayoutSettings Change the dashboard layout
 	// (PUT /api/v1/settings/layout)
 	UpdateLayoutSettings(w http.ResponseWriter, r *http.Request)
+	// GetMusicSettings Music settings
+	// (GET /api/v1/settings/music)
+	GetMusicSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateMusicSettings Change the music settings
+	// (PUT /api/v1/settings/music)
+	UpdateMusicSettings(w http.ResponseWriter, r *http.Request)
 	// GetWeatherSettings Weather settings
 	// (GET /api/v1/settings/weather)
 	GetWeatherSettings(w http.ResponseWriter, r *http.Request)
@@ -1712,6 +1822,46 @@ func (siw *ServerInterfaceWrapper) GetDashboardLayout(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDashboardLayout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDashboardMusic operation middleware
+func (siw *ServerInterfaceWrapper) GetDashboardMusic(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDashboardMusic(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMusicCover operation middleware
+func (siw *ServerInterfaceWrapper) GetMusicCover(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "coverId" -------------
+	var coverId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "coverId", r.PathValue("coverId"), &coverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "coverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMusicCover(w, r, coverId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2156,6 +2306,34 @@ func (siw *ServerInterfaceWrapper) UpdateLayoutSettings(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetMusicSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetMusicSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMusicSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMusicSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMusicSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMusicSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWeatherSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetWeatherSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -2390,6 +2568,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/homeassistant", wrapper.UpdateHomeAssistantSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/settings/homeassistant/test", wrapper.TestHomeAssistant)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/dashboard/homeassistant", wrapper.GetDashboardHomeAssistant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/music", wrapper.GetMusicSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/music", wrapper.UpdateMusicSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/dashboard/music", wrapper.GetDashboardMusic)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/dashboard/music/cover/{coverId}", wrapper.GetMusicCover)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/camera", wrapper.GetCameraSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/camera", wrapper.UpdateCameraSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/dashboard/camera", wrapper.GetDashboardCamera)
@@ -2844,6 +3026,177 @@ func (response GetDashboardLayout200JSONResponse) VisitGetDashboardLayoutRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDashboardMusicRequestObject struct {
+}
+
+type GetDashboardMusicResponseObject interface {
+	VisitGetDashboardMusicResponse(w http.ResponseWriter) error
+}
+
+type GetDashboardMusic200JSONResponse DashboardMusic
+
+func (response GetDashboardMusic200JSONResponse) VisitGetDashboardMusicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMusicCoverRequestObject struct {
+	CoverId string `json:"coverId"`
+}
+
+type GetMusicCoverResponseObject interface {
+	VisitGetMusicCoverResponse(w http.ResponseWriter) error
+}
+
+type GetMusicCover200ResponseHeaders struct {
+	CacheControl          *string
+	ContentSecurityPolicy *string
+	XContentTypeOptions   *string
+}
+
+type GetMusicCover200ImagegifResponse struct {
+	Body          io.Reader
+	Headers       GetMusicCover200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetMusicCover200ImagegifResponse) VisitGetMusicCoverResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/gif")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		w.Header().Set("Content-Security-Policy", fmt.Sprint(*response.Headers.ContentSecurityPolicy))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetMusicCover200ImagejpegResponse struct {
+	Body          io.Reader
+	Headers       GetMusicCover200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetMusicCover200ImagejpegResponse) VisitGetMusicCoverResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		w.Header().Set("Content-Security-Policy", fmt.Sprint(*response.Headers.ContentSecurityPolicy))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetMusicCover200ImagepngResponse struct {
+	Body          io.Reader
+	Headers       GetMusicCover200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetMusicCover200ImagepngResponse) VisitGetMusicCoverResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/png")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		w.Header().Set("Content-Security-Policy", fmt.Sprint(*response.Headers.ContentSecurityPolicy))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetMusicCover200ImagewebpResponse struct {
+	Body          io.Reader
+	Headers       GetMusicCover200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetMusicCover200ImagewebpResponse) VisitGetMusicCoverResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/webp")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		w.Header().Set("Content-Security-Policy", fmt.Sprint(*response.Headers.ContentSecurityPolicy))
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		w.Header().Set("X-Content-Type-Options", fmt.Sprint(*response.Headers.XContentTypeOptions))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetMusicCover404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMusicCover404ApplicationProblemPlusJSONResponse) VisitGetMusicCoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4276,6 +4629,113 @@ func (response UpdateLayoutSettings403ApplicationProblemPlusJSONResponse) VisitU
 	return err
 }
 
+type GetMusicSettingsRequestObject struct {
+}
+
+type GetMusicSettingsResponseObject interface {
+	VisitGetMusicSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetMusicSettings200JSONResponse MusicSettings
+
+func (response GetMusicSettings200JSONResponse) VisitGetMusicSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMusicSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMusicSettings401ApplicationProblemPlusJSONResponse) VisitGetMusicSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMusicSettingsRequestObject struct {
+	Body *UpdateMusicSettingsJSONRequestBody
+}
+
+type UpdateMusicSettingsResponseObject interface {
+	VisitUpdateMusicSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateMusicSettings200JSONResponse MusicSettings
+
+func (response UpdateMusicSettings200JSONResponse) VisitUpdateMusicSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMusicSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMusicSettings400ApplicationProblemPlusJSONResponse) VisitUpdateMusicSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMusicSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMusicSettings401ApplicationProblemPlusJSONResponse) VisitUpdateMusicSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMusicSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMusicSettings403ApplicationProblemPlusJSONResponse) VisitUpdateMusicSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWeatherSettingsRequestObject struct {
 }
 
@@ -4642,6 +5102,12 @@ type StrictServerInterface interface {
 	// GetDashboardLayout Layout for the dashboard
 	// (GET /api/v1/dashboard/layout)
 	GetDashboardLayout(ctx context.Context, request GetDashboardLayoutRequestObject) (GetDashboardLayoutResponseObject, error)
+	// GetDashboardMusic Music data for the dashboard
+	// (GET /api/v1/dashboard/music)
+	GetDashboardMusic(ctx context.Context, request GetDashboardMusicRequestObject) (GetDashboardMusicResponseObject, error)
+	// GetMusicCover Cover picture of a playback
+	// (GET /api/v1/dashboard/music/cover/{coverId})
+	GetMusicCover(ctx context.Context, request GetMusicCoverRequestObject) (GetMusicCoverResponseObject, error)
 	// GetDashboardWeather Weather for the dashboard
 	// (GET /api/v1/dashboard/weather)
 	GetDashboardWeather(ctx context.Context, request GetDashboardWeatherRequestObject) (GetDashboardWeatherResponseObject, error)
@@ -4726,6 +5192,12 @@ type StrictServerInterface interface {
 	// UpdateLayoutSettings Change the dashboard layout
 	// (PUT /api/v1/settings/layout)
 	UpdateLayoutSettings(ctx context.Context, request UpdateLayoutSettingsRequestObject) (UpdateLayoutSettingsResponseObject, error)
+	// GetMusicSettings Music settings
+	// (GET /api/v1/settings/music)
+	GetMusicSettings(ctx context.Context, request GetMusicSettingsRequestObject) (GetMusicSettingsResponseObject, error)
+	// UpdateMusicSettings Change the music settings
+	// (PUT /api/v1/settings/music)
+	UpdateMusicSettings(ctx context.Context, request UpdateMusicSettingsRequestObject) (UpdateMusicSettingsResponseObject, error)
 	// GetWeatherSettings Weather settings
 	// (GET /api/v1/settings/weather)
 	GetWeatherSettings(ctx context.Context, request GetWeatherSettingsRequestObject) (GetWeatherSettingsResponseObject, error)
@@ -5041,6 +5513,56 @@ func (sh *strictHandler) GetDashboardLayout(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDashboardLayoutResponseObject); ok {
 		if err := validResponse.VisitGetDashboardLayoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDashboardMusic operation middleware
+func (sh *strictHandler) GetDashboardMusic(w http.ResponseWriter, r *http.Request) {
+	var request GetDashboardMusicRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetDashboardMusic(ctx, request.(GetDashboardMusicRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDashboardMusic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDashboardMusicResponseObject); ok {
+		if err := validResponse.VisitGetDashboardMusicResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMusicCover operation middleware
+func (sh *strictHandler) GetMusicCover(w http.ResponseWriter, r *http.Request, coverId string) {
+	var request GetMusicCoverRequestObject
+
+	request.CoverId = coverId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMusicCover(ctx, request.(GetMusicCoverRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMusicCover")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMusicCoverResponseObject); ok {
+		if err := validResponse.VisitGetMusicCoverResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5782,6 +6304,61 @@ func (sh *strictHandler) UpdateLayoutSettings(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateLayoutSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateLayoutSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMusicSettings operation middleware
+func (sh *strictHandler) GetMusicSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetMusicSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMusicSettings(ctx, request.(GetMusicSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMusicSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMusicSettingsResponseObject); ok {
+		if err := validResponse.VisitGetMusicSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMusicSettings operation middleware
+func (sh *strictHandler) UpdateMusicSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateMusicSettingsRequestObject
+
+	var body UpdateMusicSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateMusicSettings(ctx, request.(UpdateMusicSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMusicSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMusicSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateMusicSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

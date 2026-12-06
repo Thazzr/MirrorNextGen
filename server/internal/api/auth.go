@@ -55,6 +55,11 @@ var publicOperations = map[string]bool{
 	// module exists to show; address, token and the raw Home Assistant object
 	// never reach the response.
 	"GetDashboardHomeAssistant": true,
+	// The dashboard reads what plays, and the cover pictures, without a
+	// session. Covers are addressed by an opaque id; Home Assistant's picture
+	// path (it holds a token), the address and the token never reach a response.
+	"GetDashboardMusic": true,
+	"GetMusicCover":     true,
 	// The dashboard reads the layout without a session; it contains only
 	// module keys, filtered to the modules that exist.
 	"GetDashboardLayout": true,

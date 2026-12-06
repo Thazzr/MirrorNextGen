@@ -62,6 +62,7 @@ var directory = []definition{
 	{key: "wifi", name: "WLAN-QR-Code"},
 	{key: "bring", name: "Bring!-Einkaufsliste"},
 	{key: "homeassistant", name: "Zuhause"},
+	{key: "music", name: "Musik"},
 }
 
 // Available returns all modules that currently exist, in directory order.

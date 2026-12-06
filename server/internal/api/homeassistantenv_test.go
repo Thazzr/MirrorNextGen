@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -27,6 +29,10 @@ const (
 	haModeVersion2
 	// haModeRich answers a state with every optional field set (see richState).
 	haModeRich
+	// haModeMusic answers the standard state plus a music list (see musicState).
+	haModeMusic
+	// haModeMusicSparse answers one playing item with empty optional texts and no rooms.
+	haModeMusicSparse
 )
 
 // fakeHA is a fake Home Assistant that answers the sensor request according
@@ -39,6 +45,18 @@ type fakeHA struct {
 	calls  atomic.Int32
 	mu     sync.Mutex
 	paths  []string
+	// cover is what /api/media_player_proxy/... answers (guarded by mu);
+	// coverCalls counts those requests, coverQueries keeps their raw queries.
+	cover        fakeCover
+	coverCalls   atomic.Int32
+	coverQueries []string
+}
+
+// fakeCover is the answer of the fake picture endpoint.
+type fakeCover struct {
+	status      int
+	contentType string
+	body        []byte
 }
 
 func haFixture(t *testing.T, name string) []byte {
@@ -62,9 +80,25 @@ func newFakeHA(t *testing.T) *fakeHA {
 		f.calls.Add(1)
 		f.mu.Lock()
 		f.paths = append(f.paths, r.URL.Path)
+		cover := f.cover
+		if strings.HasPrefix(r.URL.Path, "/api/media_player_proxy/") {
+			f.coverQueries = append(f.coverQueries, r.URL.RawQuery)
+		}
 		f.mu.Unlock()
 		if r.Header.Get("Authorization") != "Bearer "+f.token {
 			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/media_player_proxy/") {
+			f.coverCalls.Add(1)
+			if cover.status == 0 {
+				cover.status = http.StatusNotFound
+			}
+			if cover.contentType != "" {
+				w.Header().Set("Content-Type", cover.contentType)
+			}
+			w.WriteHeader(cover.status)
+			_, _ = w.Write(cover.body)
 			return
 		}
 		var status int
@@ -80,6 +114,10 @@ func newFakeHA(t *testing.T) *fakeHA {
 			status, body = http.StatusOK, haFixture(t, "broken.json")
 		case haModeRich:
 			status, body = http.StatusOK, richState(f.now())
+		case haModeMusic:
+			status, body = http.StatusOK, musicState(f.now(), string(ok))
+		case haModeMusicSparse:
+			status, body = http.StatusOK, []byte(strings.Replace(string(ok), `"attributes": {`, `"attributes": {"musik":[{"zustand":"spielt","kuenstler":"","album":"  ","quelle":null,"titel":"T"}],`, 1))
 		case haModeVersion2:
 			status, body = http.StatusOK, haFixture(t, "version2.json")
 		default:
@@ -94,7 +132,7 @@ func newFakeHA(t *testing.T) *fakeHA {
 }
 
 // newTestHomeAssistant returns a service reading the store's settings.
-func newTestHomeAssistant(t *testing.T, store *settings.Store, now func() time.Time) (*homeassistant.Service, *fakeHA) {
+func newTestHomeAssistant(t *testing.T, store *settings.Store, now func() time.Time, logs io.Writer) (*homeassistant.Service, *fakeHA) {
 	t.Helper()
 	f := newFakeHA(t)
 	f.now = now
@@ -104,7 +142,8 @@ func newTestHomeAssistant(t *testing.T, store *settings.Store, now func() time.T
 			h := store.Get().HomeAssistant
 			return homeassistant.Config{URL: h.URL, Token: h.Token, EntityID: h.EntityID, DisplayOffWhenAway: h.DisplayOffWhenAway, RefreshSeconds: h.RefreshSeconds}
 		},
-		Now: now,
+		Now:    now,
+		Logger: slog.New(slog.NewTextHandler(logs, nil)),
 	})
 	return svc, f
 }
@@ -155,4 +194,21 @@ func richState(now time.Time) []byte {
 			{"name":"Flur","ist":19.0,"soll":20.0,"status":"stoerung"},
 			{"name":"Büro","ist":22.0,"soll":22.0,"status":null}]
 	}}`)
+}
+
+// fakeCoverPath is a cover path as Home Assistant delivers it, token included.
+const fakeCoverPath = "/api/media_player_proxy/media_player.kuche_kuche?token=abc123&cache=https://is1-ssl.mzstatic.com/image/thumb/Music/x/{w}x{h}bb.{f}"
+
+// musicState is the standard state with a music list: a playing group of
+// two rooms with a valid cover, a playing live stream whose cover path
+// points to a foreign host, a playlist paused 5 minutes ago and one paused
+// 30 minutes ago.
+func musicState(now time.Time, base string) []byte {
+	ts := func(d time.Duration) string { return now.Add(-d).Format(time.RFC3339) }
+	music := `"musik":[
+		{"raeume":["Küche","Bad"],"titel":"Where There's A Will","kuenstler":"The Rolling Stones","album":"Foreign Tongues, Loose Lips","quelle":"AirMusic","zustand":"spielt","seit":"` + ts(10*time.Minute) + `","dauer":288,"position":65,"position_stand":"` + ts(time.Minute) + `","bild":"` + fakeCoverPath + `","art":"titel"},
+		{"raeume":["Garten"],"titel":null,"zustand":"spielt","seit":"` + ts(time.Hour) + `","bild":"https://evil.example/api/media_player_proxy/x?token=evil","art":"live"},
+		{"raeume":["Bad"],"titel":"Pause neu","zustand":"pausiert","seit":"` + ts(5*time.Minute) + `","bild":null,"art":"titel"},
+		{"raeume":["Schlafzimmer"],"titel":"Pause alt","zustand":"pausiert","seit":"` + ts(30*time.Minute) + `","bild":null,"art":"titel"}],`
+	return []byte(strings.Replace(base, `"attributes": {`, `"attributes": {`+music, 1))
 }

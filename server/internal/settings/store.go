@@ -243,6 +243,15 @@ func (s *Store) UpdateHomeAssistant(u HomeAssistantUpdate) (HomeAssistantSetting
 	return cur.HomeAssistant, errs, err
 }
 
+// UpdateMusic stores the music section after validating it.
+func (s *Store) UpdateMusic(m MusicSettings) (MusicSettings, map[string]string, error) {
+	cur, errs, err := s.update("music", func(next *Settings) map[string]string {
+		next.Music = m
+		return nil
+	})
+	return cur.Music, errs, err
+}
+
 // update applies mutate to a copy of the settings, validates it and writes
 // it. It returns the state after the call (unchanged on field errors or I/O
 // failure) and field errors with the section prefix removed.

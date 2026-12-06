@@ -16,6 +16,7 @@ import (
 	"github.com/thazzr/mirrornextgen/server/internal/homeassistant"
 	"github.com/thazzr/mirrornextgen/server/internal/icons"
 	"github.com/thazzr/mirrornextgen/server/internal/logbook"
+	"github.com/thazzr/mirrornextgen/server/internal/music"
 	"github.com/thazzr/mirrornextgen/server/internal/settings"
 	"github.com/thazzr/mirrornextgen/server/internal/update"
 	"github.com/thazzr/mirrornextgen/server/internal/weather"
@@ -65,6 +66,7 @@ type Server struct {
 	weather       *weather.Service
 	bring         *bring.Service
 	homeassistant *homeassistant.Service
+	musicCovers   *music.Cache
 	calendar      *calendar.Service
 	icons         *icons.Store
 	display       *display.Controller
@@ -90,7 +92,13 @@ func NewServer(deps Deps) *Server {
 	if upd == nil {
 		upd = update.New("")
 	}
-	return &Server{logbook: deps.Logbook, update: upd, now: now, logger: deps.Logger, build: deps.Build, admin: deps.Admin, sessions: deps.Sessions, throttle: deps.Throttle, settings: deps.Settings, weather: deps.Weather, bring: deps.Bring, homeassistant: deps.HomeAssistant, calendar: deps.Calendar, icons: deps.Icons, display: deps.Display, camera: deps.Camera}
+	covers := music.NewCache(func(context.Context, string) (homeassistant.CoverImage, error) {
+		return homeassistant.CoverImage{}, homeassistant.ErrCoverNotConfig
+	})
+	if deps.HomeAssistant != nil {
+		covers = music.NewCache(deps.HomeAssistant.Cover)
+	}
+	return &Server{musicCovers: covers, logbook: deps.Logbook, update: upd, now: now, logger: deps.Logger, build: deps.Build, admin: deps.Admin, sessions: deps.Sessions, throttle: deps.Throttle, settings: deps.Settings, weather: deps.Weather, bring: deps.Bring, homeassistant: deps.HomeAssistant, calendar: deps.Calendar, icons: deps.Icons, display: deps.Display, camera: deps.Camera}
 }
 
 // GetHealth answers the liveness check.

@@ -21,6 +21,13 @@ const (
 	maxHintText   = 200
 	maxRoomName   = 60
 	doorbellValid = 60 * time.Minute
+	// Limits of the music list.
+	maxPlaybacks    = 20
+	maxPlayRooms    = 10
+	maxPlayText     = 200
+	maxPlaySource   = 60
+	maxPlayRoomName = 60
+	maxCoverPath    = 2000
 	// supportedVersion is the only data contract version the mirror reads.
 	supportedVersion = 1
 )
@@ -115,6 +122,43 @@ type Data struct {
 	Doorbell   *time.Time
 	Rooms      []Room
 	HotWater   *HotWater
+	// Music is what plays right now, as Home Assistant sorted and grouped it.
+	Music []Playback
+}
+
+// PlayState is the state of a playback.
+type PlayState string
+
+// States of a Playback.
+const (
+	PlayPlaying PlayState = "playing"
+	PlayPaused  PlayState = "paused"
+)
+
+// PlayKind tells a track with a length from a live stream.
+type PlayKind string
+
+// Kinds of a Playback.
+const (
+	KindTrack PlayKind = "track"
+	KindLive  PlayKind = "live"
+)
+
+// Playback is one item of the music list: a group of rooms playing the same.
+type Playback struct {
+	Rooms                        []string
+	Title, Artist, Album, Source string
+	State                        PlayState
+	Kind                         PlayKind
+	// Since is when the playback entered its state (earliest of a group).
+	Since *time.Time
+	// Duration and Position are seconds; Position is valid at PositionAt.
+	// All three are nil for a live stream.
+	Duration, Position *float64
+	PositionAt         *time.Time
+	// Cover is Home Assistant's relative picture path, unchecked. It holds a
+	// token, so it must never leave the server (see ValidCoverPath).
+	Cover string
 }
 
 // State is a parsed response.
@@ -157,6 +201,7 @@ func Parse(body []byte, now time.Time) (State, error) {
 		Doorbell:   parseDoorbell(attrs["klingel"], now),
 		Rooms:      parseRooms(attrs["raeume"]),
 		HotWater:   parseHotWater(attrs["warmwasser"]),
+		Music:      parseMusic(attrs["musik"]),
 	}
 	return st, nil
 }
@@ -344,4 +389,69 @@ func parseHotWater(raw json.RawMessage) *HotWater {
 		ready = true // a missing flag must not raise a false alarm
 	}
 	return &HotWater{Temperature: floatPtr(o["temperatur"]), Ready: ready}
+}
+
+// text reads a trimmed, shortened string; anything else is "".
+func text(raw json.RawMessage, n int) string {
+	s, _ := asText(raw)
+	return truncateRunes(strings.TrimSpace(s), n)
+}
+
+// nonNegative reads a finite number >= 0.
+func nonNegative(raw json.RawMessage) *float64 {
+	if f := floatPtr(raw); f != nil && *f >= 0 {
+		return f
+	}
+	return nil
+}
+
+func parseMusic(raw json.RawMessage) []Playback {
+	var items []json.RawMessage
+	if json.Unmarshal(raw, &items) != nil {
+		return nil
+	}
+	var out []Playback
+	for _, it := range items {
+		if len(out) == maxPlaybacks {
+			break
+		}
+		o := object(it)
+		if o == nil {
+			continue
+		}
+		p := Playback{
+			Title:  text(o["titel"], maxPlayText),
+			Artist: text(o["kuenstler"], maxPlayText),
+			Album:  text(o["album"], maxPlayText),
+			Source: text(o["quelle"], maxPlaySource),
+			Kind:   KindTrack,
+			Since:  timePtr(o["seit"]),
+			Cover:  text(o["bild"], maxCoverPath+1), // one more than allowed, so that a longer path stays invalid
+		}
+		switch z, _ := asText(o["zustand"]); z {
+		case "spielt":
+			p.State = PlayPlaying
+		case "pausiert":
+			p.State = PlayPaused
+		default:
+			continue
+		}
+		var rooms []json.RawMessage
+		_ = json.Unmarshal(o["raeume"], &rooms)
+		for _, r := range rooms {
+			if len(p.Rooms) == maxPlayRooms {
+				break
+			}
+			if name := text(r, maxPlayRoomName); name != "" {
+				p.Rooms = append(p.Rooms, name)
+			}
+		}
+		if art, _ := asText(o["art"]); art == "live" {
+			p.Kind = KindLive
+		} else {
+			p.Duration, p.Position, p.PositionAt = nonNegative(o["dauer"]), nonNegative(o["position"]), timePtr(o["position_stand"])
+		}
+		out = append(out, p)
+	}
+	return out
 }

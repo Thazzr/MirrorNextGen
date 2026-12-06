@@ -6,11 +6,11 @@ import (
 )
 
 func TestAvailableListsKeysWithGermanNames(t *testing.T) {
-	want := []Info{{"clock", "Uhr"}, {"weather", "Wetter"}, {"camera", "Kamera"}, {"wifi", "WLAN-QR-Code"}, {"bring", "Bring!-Einkaufsliste"}, {"homeassistant", "Zuhause"}}
+	want := []Info{{"clock", "Uhr"}, {"weather", "Wetter"}, {"camera", "Kamera"}, {"wifi", "WLAN-QR-Code"}, {"bring", "Bring!-Einkaufsliste"}, {"homeassistant", "Zuhause"}, {"music", "Musik"}}
 	if got := Available(Input{}); !slices.Equal(got, want) {
 		t.Errorf("Available = %v, want %v", got, want)
 	}
-	if got := Keys(Input{}); !slices.Equal(got, []string{"clock", "weather", "camera", "wifi", "bring", "homeassistant"}) {
+	if got := Keys(Input{}); !slices.Equal(got, []string{"clock", "weather", "camera", "wifi", "bring", "homeassistant", "music"}) {
 		t.Errorf("Keys = %v", got)
 	}
 }
@@ -25,6 +25,7 @@ func TestIsAvailableAndName(t *testing.T) {
 		{"wifi", true, "WLAN-QR-Code"},
 		{"bring", true, "Bring!-Einkaufsliste"},
 		{"homeassistant", true, "Zuhause"},
+		{"music", true, "Musik"},
 		{"nope", false, ""},
 		{"", false, ""},
 		{"Clock", false, ""},
