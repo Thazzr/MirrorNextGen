@@ -34,8 +34,8 @@
   position: fixed;
   z-index: 10;
 }
-.mirror-region--bottomLeft { align-items: flex-start; left: 0; }
-.mirror-region--bottomRight { align-items: flex-end; right: 0; }
+.mirror-region--bottomLeft { align-items: flex-start; left: 0; max-width: 100%; width: 880px; }
+.mirror-region--bottomRight { align-items: flex-end; max-width: 100%; right: 0; width: 560px; }
 
 .mirror-muted { color: var(--mirror-muted); }
 .mirror-error { color: #ff6b6b; font-size: clamp(.9rem,1vw,1rem); letter-spacing: .08rem; }

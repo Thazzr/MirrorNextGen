@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { api, unwrap } from '../../shared/api/client.ts'
 import { resolveWidget, type Region as RegionName } from '../modules/widgets.ts'
+import { Region } from './Region.tsx'
 import { DiagnoseOverlay } from './DiagnoseOverlay.tsx'
 import { RotatedViewport } from './RotatedViewport.tsx'
 import { useReloadOnNewBuild } from './useReloadOnNewBuild.ts'
@@ -25,24 +26,6 @@ const layoutInterval = 30_000
 /** The only place that drops keys without a widget ("toString" is no module, "calendar:<id>" is). */
 function knownKeys(keys: string[]) {
   return keys.filter((key) => resolveWidget(key) !== undefined)
-}
-
-/** The widgets of one region in order; `keys` are already known ones, an empty region renders nothing. */
-function Region({ name, keys }: { name: RegionName; keys: string[] }) {
-  if (keys.length === 0) return null
-  return (
-    <div className={`mirror-region mirror-region--${name}`} data-region={name}>
-      {keys.map((key) => {
-        const found = resolveWidget(key)
-        if (!found) return null
-        return found.instanceId === undefined ? (
-          <found.Widget key={key} region={name} />
-        ) : (
-          <found.Widget key={key} region={name} instanceId={found.instanceId} />
-        )
-      })}
-    </div>
-  )
 }
 
 export function DashboardPage() {

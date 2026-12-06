@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, mockApi, problem } from '../../test/mockApi.ts'
 import { layoutOf, weatherData } from '../../test/dashboardFixtures.ts'
@@ -99,5 +99,34 @@ describe('dashboard regions', () => {
     await waitFor(() => expect(region(container, 'middle')?.querySelector('.mirror-clock')).not.toBeNull())
     await waitFor(() => expect(region(container, 'topLeft')).toBeNull())
     expect(region(container, 'topRight')).toBeNull()
+  })
+
+  it('measures every region and publishes its width as --region-width', async () => {
+    const callbacks = new Map<Element, (entries: { contentRect: { width: number } }[]) => void>()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private cb: (entries: { contentRect: { width: number } }[]) => void
+        constructor(cb: (entries: { contentRect: { width: number } }[]) => void) {
+          this.cb = cb
+        }
+        observe(el: Element) {
+          callbacks.set(el, this.cb)
+        }
+        disconnect() {}
+      },
+    )
+    setup(layoutOf({ topLeft: ['clock'], middle: ['clock'] }))
+    const { container } = renderWithProviders('/')
+    await waitFor(() => expect(region(container, 'middle')).not.toBeNull())
+    await waitFor(() => expect(region(container, 'topLeft')).not.toBeNull())
+    const left = region(container, 'topLeft') as HTMLElement
+    const middle = region(container, 'middle') as HTMLElement
+    act(() => {
+      callbacks.get(left)?.([{ contentRect: { width: 648 } }])
+      callbacks.get(middle)?.([{ contentRect: { width: 1440 } }])
+    })
+    expect(left.style.getPropertyValue('--region-width')).toBe('648')
+    expect(middle.style.getPropertyValue('--region-width')).toBe('1440')
   })
 })

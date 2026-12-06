@@ -6,7 +6,8 @@
   max-width: 100%;
   padding: clamp(.7rem, 1.7vw, 1rem);
   pointer-events: none;
-  width: min(880px, 62vw);
+  width: 100%;
+  zoom: calc(var(--region-width, 880) / 880);
 }
 /* column-reverse: the first row of items sits at the bottom edge. */
 .mirror-bring__rows { display: flex; flex-direction: column-reverse; gap: clamp(.55rem, .8vw, .65rem); width: 100%; }

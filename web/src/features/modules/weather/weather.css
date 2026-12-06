@@ -1,5 +1,5 @@
 /* Effective values of SmartMirror2's dashboard.css after the overrides of weather-enhancements.css. */
-.mirror-weather { align-items: flex-end; display: flex; flex-direction: column; text-align: right; width: 100%; }
+.mirror-weather { zoom: calc(var(--region-width, 756) / 756); align-items: flex-end; display: flex; flex-direction: column; text-align: right; width: 100%; }
 .mirror-weather--left { align-items: flex-start; text-align: left; }
 .mirror-weather__overview { width: 100%; }
 .mirror-weather__current { align-items: center; display: flex; gap: clamp(.9rem,1.5vw,1.4rem); justify-content: flex-end; line-height: 1; margin-top: .55rem; min-width: 0; width: 100%; }

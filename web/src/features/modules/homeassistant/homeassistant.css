@@ -11,11 +11,11 @@
   padding: 0 0 clamp(1rem,1.5vw,1.75rem);
   pointer-events: none;
   width: 100%;
+  zoom: calc(var(--region-width, 648) / 648);
 }
 /* The bottom regions keep the width and padding of the shopping list (.mirror-bring). */
 .mirror-region--bottomLeft .mirror-home, .mirror-region--bottomRight .mirror-home {
   padding: clamp(.7rem, 1.7vw, 1rem);
-  width: min(880px, 62vw);
 }
 .mirror-home__title {
   border-bottom: 1px solid rgba(255,255,255,.25);
