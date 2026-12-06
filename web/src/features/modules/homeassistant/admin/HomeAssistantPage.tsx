@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Group, NumberInput, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Group, NumberInput, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -26,9 +26,11 @@ type FormValues = {
   entityId: string
   displayOffWhenAway: boolean
   refreshSeconds: number | string
+  hotWaterMin: number | string
+  hotWaterMax: number | string
 }
 
-const fields = ['url', 'token', 'entityId', 'refreshSeconds'] as const
+const fields = ['url', 'token', 'entityId', 'refreshSeconds', 'hotWaterMin', 'hotWaterMax'] as const
 
 const toValues = (s: HomeAssistantSettings): FormValues => ({
   url: s.url,
@@ -37,6 +39,8 @@ const toValues = (s: HomeAssistantSettings): FormValues => ({
   entityId: s.entityId,
   displayOffWhenAway: s.displayOffWhenAway,
   refreshSeconds: s.refreshSeconds,
+  hotWaterMin: s.hotWaterMin,
+  hotWaterMax: s.hotWaterMax,
 })
 
 function changedAreas(values: FormValues, saved: HomeAssistantSettings): string[] {
@@ -46,20 +50,23 @@ function changedAreas(values: FormValues, saved: HomeAssistantSettings): string[
   if (values.entityId.trim() !== saved.entityId) areas.push('Sensor')
   if (values.displayOffWhenAway !== saved.displayOffWhenAway) areas.push('Bildschirm aus bei Abwesenheit')
   if (values.refreshSeconds !== saved.refreshSeconds) areas.push('Abfrageintervall')
+  if (values.hotWaterMin !== saved.hotWaterMin || values.hotWaterMax !== saved.hotWaterMax) areas.push('Warmwasser')
   return areas
 }
 
 /** Body of save and test alike: the token only when typed, `clearToken` only when removing. */
-function bodyOf(values: FormValues, refreshSeconds: number): HomeAssistantSettingsUpdate {
+function bodyOf(values: FormValues, numbers: Numbers): HomeAssistantSettingsUpdate {
   return {
     url: values.url.trim(),
     ...(values.token !== '' && !values.clearToken ? { token: values.token } : {}),
     ...(values.clearToken ? { clearToken: true } : {}),
     entityId: values.entityId.trim(),
     displayOffWhenAway: values.displayOffWhenAway,
-    refreshSeconds,
+    ...numbers,
   }
 }
+
+type Numbers = { refreshSeconds: number; hotWaterMin: number; hotWaterMax: number }
 
 const errorText = (error: Error) => (error instanceof ApiError ? (error.detail ?? error.message) : error.message)
 
@@ -130,26 +137,32 @@ function HomeAssistantForm({ saved }: { saved: HomeAssistantSettings }) {
     setSaveError(null)
   }
 
-  /** The refresh interval as a number, or a field error when the input is empty. */
-  const numberOrError = (): number | null => {
-    const { refreshSeconds } = form.values
-    if (typeof refreshSeconds === 'number') return refreshSeconds
-    form.setErrors({ refreshSeconds: 'Gib eine Zahl ein.' })
+  /** The number inputs as numbers, or field errors for the empty ones. */
+  const numbersOrErrors = (): Numbers | null => {
+    const { refreshSeconds, hotWaterMin, hotWaterMax } = form.values
+    if (typeof refreshSeconds === 'number' && typeof hotWaterMin === 'number' && typeof hotWaterMax === 'number') {
+      return { refreshSeconds, hotWaterMin, hotWaterMax }
+    }
+    const errors: Record<string, string> = {}
+    if (typeof refreshSeconds !== 'number') errors.refreshSeconds = 'Gib eine Zahl ein.'
+    if (typeof hotWaterMin !== 'number') errors.hotWaterMin = 'Gib eine Zahl ein.'
+    if (typeof hotWaterMax !== 'number') errors.hotWaterMax = 'Gib eine Zahl ein.'
+    form.setErrors(errors)
     return null
   }
 
   const save = () => {
-    const refreshSeconds = numberOrError()
-    if (refreshSeconds === null) return
+    const numbers = numbersOrErrors()
+    if (numbers === null) return
     form.clearErrors()
-    mutation.mutate(bodyOf(form.values, refreshSeconds))
+    mutation.mutate(bodyOf(form.values, numbers))
   }
 
   const runTest = () => {
-    const refreshSeconds = numberOrError()
-    if (refreshSeconds === null) return
+    const numbers = numbersOrErrors()
+    if (numbers === null) return
     form.clearErrors()
-    test.mutate(bodyOf(form.values, refreshSeconds), {
+    test.mutate(bodyOf(form.values, numbers), {
       onError: (error) => form.setErrors(mapFieldErrors(error)),
     })
   }
@@ -226,6 +239,35 @@ function HomeAssistantForm({ saved }: { saved: HomeAssistantSettings }) {
             clampBehavior="none"
             {...form.getInputProps('refreshSeconds')}
           />
+        </Stack>
+
+        <Stack gap="xs" component="section" aria-labelledby="ha-hotwater">
+          <Title order={2} size="h3" id="ha-hotwater">
+            Warmwasser
+          </Title>
+          <Text size="sm" c="dimmed">
+            Der Spiegel zeigt die Temperatur des Speichers als Füllstand: leer bei der unteren, voll bei der oberen Temperatur.
+          </Text>
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+            <NumberInput
+              label="Leer bei"
+              suffix=" °C"
+              min={0}
+              max={100}
+              allowDecimal={false}
+              clampBehavior="none"
+              {...form.getInputProps('hotWaterMin')}
+            />
+            <NumberInput
+              label="Voll bei"
+              suffix=" °C"
+              min={0}
+              max={100}
+              allowDecimal={false}
+              clampBehavior="none"
+              {...form.getInputProps('hotWaterMax')}
+            />
+          </SimpleGrid>
         </Stack>
       </Stack>
 

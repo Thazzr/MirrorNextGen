@@ -101,11 +101,30 @@ type Oven struct {
 	Temperature *float64
 }
 
-// Room is one heated room; Status is "", "window", "boost" or "fault".
+// Room is one heated room; Status is "", "window", "boost" or "fault" (the
+// older single field, still filled). Window, Boost and Fault merge the newer
+// flags with Status, so an older sensor looks as before.
 type Room struct {
 	Name            string
 	Current, Target *float64
 	Status          string
+	// Mode is "", "auto", "manual" or "off".
+	Mode string
+	// OverrideUntil is the end of a manual change, whatever the mode.
+	OverrideUntil *time.Time
+	Heating       bool
+	Boost         bool
+	Window        bool
+	Fault         bool
+}
+
+// HotWaterLevel maps the tank temperature onto 0…1 for a scale that is empty
+// at min and full at max. A scale without range gives 0.
+func HotWaterLevel(temperature float64, min, max int) float64 {
+	if max <= min {
+		return 0
+	}
+	return math.Min(1, math.Max(0, (temperature-float64(min))/float64(max-min)))
 }
 
 // HotWater is the hot water state.
@@ -122,6 +141,8 @@ type Data struct {
 	Doorbell   *time.Time
 	Rooms      []Room
 	HotWater   *HotWater
+	// HeatingPresence is "", "home", "away", "guest" or "off".
+	HeatingPresence string
 	// Music is what plays right now, as Home Assistant sorted and grouped it.
 	Music []Playback
 }
@@ -201,7 +222,9 @@ func Parse(body []byte, now time.Time) (State, error) {
 		Doorbell:   parseDoorbell(attrs["klingel"], now),
 		Rooms:      parseRooms(attrs["raeume"]),
 		HotWater:   parseHotWater(attrs["warmwasser"]),
-		Music:      parseMusic(attrs["musik"]),
+
+		HeatingPresence: parseHeatingPresence(attrs["heizung"]),
+		Music:           parseMusic(attrs["musik"]),
 	}
 	return st, nil
 }
@@ -374,9 +397,39 @@ func parseRooms(raw json.RawMessage) []Room {
 		case "stoerung":
 			r.Status = "fault"
 		}
+		switch modus, _ := asText(o["modus"]); modus {
+		case "auto":
+			r.Mode = "auto"
+		case "manuell":
+			r.Mode = "manual"
+		case "aus":
+			r.Mode = "off"
+		}
+		r.OverrideUntil = timePtr(o["override_bis"])
+		r.Heating, _ = asBool(o["heizt"])
+		r.Boost, _ = asBool(o["boost"])
+		r.Window, _ = asBool(o["fenster"])
+		r.Fault, _ = asBool(o["stoerung"])
+		r.Boost = r.Boost || r.Status == "boost"
+		r.Window = r.Window || r.Status == "window"
+		r.Fault = r.Fault || r.Status == "fault"
 		out = append(out, r)
 	}
 	return out
+}
+
+func parseHeatingPresence(raw json.RawMessage) string {
+	switch a, _ := asText(object(raw)["anwesenheit"]); a {
+	case "zuhause":
+		return "home"
+	case "weg":
+		return "away"
+	case "gast":
+		return "guest"
+	case "aus":
+		return "off"
+	}
+	return ""
 }
 
 func parseHotWater(raw json.RawMessage) *HotWater {

@@ -2,6 +2,7 @@ package homeassistant
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -306,5 +307,107 @@ func TestParseWrongSectionTypeKeepsRest(t *testing.T) {
 	}
 	if d.HotWater == nil || *d.HotWater.Temperature != 50 || !st.Away {
 		t.Errorf("rest lost: %+v away %v", d.HotWater, st.Away)
+	}
+}
+
+func TestParseHeatingFields(t *testing.T) {
+	until := time.Date(2026, 12, 6, 20, 30, 0, 0, time.FixedZone("", 3600))
+	tests := []struct {
+		name     string
+		room     string
+		want     Room
+		presence string
+	}{
+		{
+			name: "all new fields",
+			room: `{"name":"Wohnzimmer","modus":"manuell","override_bis":"2026-12-06T20:30:00+01:00","heizt":true,"boost":true,"fenster":true,"stoerung":true}`,
+			want: Room{Name: "Wohnzimmer", Mode: "manual", OverrideUntil: &until, Heating: true, Boost: true, Window: true, Fault: true},
+		},
+		{name: "older sensor", room: `{"name":"Bad"}`, want: Room{Name: "Bad"}},
+		{name: "auto", room: `{"name":"Bad","modus":"auto"}`, want: Room{Name: "Bad", Mode: "auto"}},
+		{name: "off", room: `{"name":"Bad","modus":"aus"}`, want: Room{Name: "Bad", Mode: "off"}},
+		{name: "unknown mode", room: `{"name":"Bad","modus":"party"}`, want: Room{Name: "Bad"}},
+		{name: "null values", room: `{"name":"Bad","modus":null,"override_bis":null,"heizt":null,"boost":null,"fenster":null,"stoerung":null}`, want: Room{Name: "Bad"}},
+		{
+			name: "wrong types drop singly",
+			room: `{"name":"Bad","modus":3,"override_bis":"morgen","heizt":"ja","boost":1,"fenster":"true","stoerung":[]}`,
+			want: Room{Name: "Bad"},
+		},
+		{name: "wrong type keeps the rest", room: `{"name":"Bad","modus":"aus","heizt":"ja","stoerung":true}`, want: Room{Name: "Bad", Mode: "off", Fault: true}},
+		{name: "override without manual mode", room: `{"name":"Bad","modus":"auto","override_bis":"2026-12-06T20:30:00+01:00"}`, want: Room{Name: "Bad", Mode: "auto", OverrideUntil: &until}},
+		{name: "old status window", room: `{"name":"Bad","status":"fenster"}`, want: Room{Name: "Bad", Status: "window", Window: true}},
+		{name: "old status boost", room: `{"name":"Bad","status":"boost"}`, want: Room{Name: "Bad", Status: "boost", Boost: true}},
+		{name: "old status fault", room: `{"name":"Bad","status":"stoerung"}`, want: Room{Name: "Bad", Status: "fault", Fault: true}},
+		{name: "flag without status", room: `{"name":"Bad","boost":true,"status":null}`, want: Room{Name: "Bad", Boost: true}},
+		{name: "status and flag merge", room: `{"name":"Bad","status":"fenster","stoerung":true}`, want: Room{Name: "Bad", Status: "window", Window: true, Fault: true}},
+		{name: "false flag does not hide status", room: `{"name":"Bad","fenster":false,"status":"fenster"}`, want: Room{Name: "Bad", Status: "window", Window: true}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			st, err := Parse(attrs(`,"raeume":[`+tc.room+`]`), testNow)
+			if err != nil || len(st.Data.Rooms) != 1 {
+				t.Fatalf("err = %v, rooms = %+v", err, st.Data.Rooms)
+			}
+			got := st.Data.Rooms[0]
+			if got.OverrideUntil != nil && tc.want.OverrideUntil != nil {
+				if !got.OverrideUntil.Equal(*tc.want.OverrideUntil) {
+					t.Errorf("override = %v, want %v", got.OverrideUntil, tc.want.OverrideUntil)
+				}
+				got.OverrideUntil = tc.want.OverrideUntil
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("room = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseHeatingPresence(t *testing.T) {
+	tests := []struct{ name, extra, want string }{
+		{"home", `,"heizung":{"anwesenheit":"zuhause"}`, "home"},
+		{"away", `,"heizung":{"anwesenheit":"weg"}`, "away"},
+		{"guest", `,"heizung":{"anwesenheit":"gast"}`, "guest"},
+		{"off", `,"heizung":{"anwesenheit":"aus"}`, "off"},
+		{"unknown", `,"heizung":{"anwesenheit":"urlaub"}`, ""},
+		{"null", `,"heizung":{"anwesenheit":null}`, ""},
+		{"wrong type", `,"heizung":{"anwesenheit":1}`, ""},
+		{"heating no object", `,"heizung":"weg"`, ""},
+		{"missing", ``, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			st, err := Parse(attrs(tc.extra), testNow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st.Data.HeatingPresence != tc.want {
+				t.Errorf("presence = %q, want %q", st.Data.HeatingPresence, tc.want)
+			}
+		})
+	}
+}
+
+func TestHotWaterLevel(t *testing.T) {
+	tests := []struct {
+		name     string
+		temp     float64
+		min, max int
+		want     float64
+	}{
+		{"below min", 10, 20, 60, 0},
+		{"above max", 80, 20, 60, 1},
+		{"middle", 40, 20, 60, 0.5},
+		{"exactly min", 20, 20, 60, 0},
+		{"exactly max", 60, 20, 60, 1},
+		{"quarter", 30, 20, 60, 0.25},
+		{"max equals min", 40, 40, 40, 0},
+		{"max below min", 50, 60, 20, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := HotWaterLevel(tt.temp, tt.min, tt.max); got != tt.want {
+				t.Errorf("HotWaterLevel(%v, %d, %d) = %v, want %v", tt.temp, tt.min, tt.max, got, tt.want)
+			}
+		})
 	}
 }

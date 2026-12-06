@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { notifications } from '@mantine/notifications'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { authedSession, info, json, mockApi, problem, type Handler } from '../../test/mockApi.ts'
 import { expectSinglePageTitle } from '../../test/pageTitle.ts'
@@ -9,10 +10,14 @@ import { dashboardHomeAssistantQueryKey } from '../modules/homeassistant/api.ts'
 import { homeAssistantLine } from '../modules/homeassistant/admin/status.ts'
 
 preloadAdmin()
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  // The notification store is global: a "Gespeichert." toast must not leak into the next test's alert queries.
+  notifications.clean()
+})
 
-const stored = { url: 'http://10.10.20.10:8123', hasToken: true, entityId: 'sensor.spiegel', displayOffWhenAway: false, refreshSeconds: 30 }
-const unchanged = { url: stored.url, entityId: stored.entityId, displayOffWhenAway: false, refreshSeconds: 30 }
+const stored = { url: 'http://10.10.20.10:8123', hasToken: true, entityId: 'sensor.spiegel', displayOffWhenAway: false, refreshSeconds: 30, hotWaterMin: 20, hotWaterMax: 60 }
+const unchanged = { url: stored.url, entityId: stored.entityId, displayOffWhenAway: false, refreshSeconds: 30, hotWaterMin: 20, hotWaterMax: 60 }
 
 function arrange(over: Record<string, Handler> = {}, settings: object = stored) {
   return mockApi({
@@ -40,12 +45,12 @@ const colour = (el: HTMLElement) => el.closest('.mantine-Alert-root')?.getAttrib
 const runTest = () => userEvent.click(screen.getByRole('button', { name: 'Verbindung testen' }))
 
 describe('home assistant page', () => {
-  it('loads the values, has one h1, the two h2 sections and a back link', async () => {
+  it('loads the values, has one h1, the three h2 sections and a back link', async () => {
     arrange()
     await open()
     expectSinglePageTitle('Home Assistant')
     expect(screen.getByRole('link', { name: '← Übersicht' })).toHaveAttribute('href', '/admin')
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Verbindung', 'Anzeige'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Verbindung', 'Anzeige', 'Warmwasser'])
     expect(screen.getByLabelText('Adresse')).toHaveValue(stored.url)
     expect(screen.getByLabelText('Adresse')).toHaveAttribute('placeholder', 'http://10.10.20.10:8123')
     expect(screen.getByLabelText('Token')).toHaveValue('')
@@ -53,6 +58,8 @@ describe('home assistant page', () => {
     expect(screen.getByLabelText('Sensor')).toHaveValue('sensor.spiegel')
     expect(screen.getByRole('switch', { name: /Bildschirm aus, wenn niemand zuhause/ })).not.toBeChecked()
     expect(screen.getByLabelText('Abfrageintervall')).toHaveValue('30 Sekunden')
+    expect(screen.getByLabelText('Leer bei')).toHaveValue('20 °C')
+    expect(screen.getByLabelText('Voll bei')).toHaveValue('60 °C')
     expect(bar()).not.toBeInTheDocument()
   })
 
@@ -107,6 +114,43 @@ describe('home assistant page', () => {
     await userEvent.clear(screen.getByLabelText('Abfrageintervall'))
     await userEvent.type(screen.getByLabelText('Abfrageintervall'), '60')
     expect(bar()).toHaveTextContent('Ungespeicherte Änderungen: Adresse, Token, Sensor, Bildschirm aus bei Abwesenheit, Abfrageintervall')
+  })
+
+  it('names the hot water scale in the bar and sends both values', async () => {
+    const api = arrange()
+    await open()
+    await userEvent.clear(screen.getByLabelText('Leer bei'))
+    await userEvent.type(screen.getByLabelText('Leer bei'), '30')
+    expect(bar()).toHaveTextContent('Ungespeicherte Änderungen: Warmwasser')
+    await userEvent.clear(screen.getByLabelText('Voll bei'))
+    await userEvent.type(screen.getByLabelText('Voll bei'), '55')
+    await save()
+    await waitFor(() => expect(putsOf(api)).toHaveLength(1))
+    expect(putsOf(api)[0].body).toEqual({ ...unchanged, hotWaterMin: 30, hotWaterMax: 55 })
+  })
+
+  it.each(['Leer bei', 'Voll bei'])('refuses an empty "%s" at its field and sends nothing', async (label) => {
+    const api = arrange()
+    await open()
+    await userEvent.clear(screen.getByLabelText(label))
+    await save()
+    expect(await screen.findByText('Gib eine Zahl ein.')).toBeInTheDocument()
+    expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true')
+    expect(putsOf(api)).toHaveLength(0)
+  })
+
+  it('shows a server error of the hot water scale at its field', async () => {
+    arrange({
+      'PUT /api/v1/settings/homeassistant': () =>
+        problem(400, 'Ungültig', { errors: { hotWaterMax: '„Voll bei“ muss mindestens 5 °C über „Leer bei“ liegen.' } }),
+    })
+    await open()
+    await userEvent.clear(screen.getByLabelText('Voll bei'))
+    await userEvent.type(screen.getByLabelText('Voll bei'), '22')
+    await save()
+    expect(await screen.findByText('„Voll bei“ muss mindestens 5 °C über „Leer bei“ liegen.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Voll bei')).toHaveValue('22 °C')
+    expect(screen.getByLabelText('Voll bei')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('shows server errors on the fields and keeps what was typed', async () => {

@@ -146,6 +146,8 @@ Läuft die Abfrage nicht: Admin → Logbuch zeigt Wechsel zwischen „home assis
 - [ ] Home Assistant (falls eingerichtet):
   - [ ] **Verbindung testen** meldet Erfolg.
   - [ ] Das Modul **Zuhause** zeigt echte Daten.
+  - [ ] Heizung: Eine Handänderung am Thermostat zeigt in der Raumkachel die Hand und „bis …“ mit der richtigen Uhrzeit. Boost zeigt den Doppelpfeil, ein offenes Fenster das Fenstersymbol, ein ausgeschalteter Raum „aus“ mit abgeblendeter Temperatur. Steht die Heizung auf „weg“, erscheint über den Räumen „Abgesenkt – niemand zuhause“.
+  - [ ] Warmwasser: Der Speicher unter den Räumen zeigt die Temperatur aus Home Assistant. Der Füllstand passt zur Skala unter Admin → Home Assistant → Warmwasser (Vorgabe 20–60 °C). Ist das Wasser nicht bereit, erscheinen Füllung und „nicht bereit“ gelb. Eine geänderte Skala ist nach etwa 5 Sekunden am Spiegel.
   - [ ] Mit **Bildschirm aus, wenn niemand zuhause** und `anwesend: false` in Home Assistant geht der Monitor binnen etwa einer Minute aus, und das Logbuch zeigt „home assistant: nobody home“. Wieder anwesend: Der Monitor geht an.
   - [ ] Mit falscher Adresse bleibt der Monitor an, und das Modul zeigt die Fehlermeldung.
   - [ ] Musik: Eine laufende Wiedergabe erscheint mit Cover; die Zeit läuft im Sekundentakt; pausiert wird sie abgedunkelt und verschwindet nach der eingestellten Zeit; ein Radiosender zeigt „LIVE seit …“.

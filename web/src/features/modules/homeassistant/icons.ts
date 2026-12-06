@@ -24,11 +24,4 @@ export const rowIcons = {
   dishwasher: 'water',
   oven: 'thermometer-high',
   doorbell: 'bell',
-  hotWater: 'droplet',
-} as const
-
-export const roomStatus = {
-  window: { icon: 'window', label: 'Fenster offen' },
-  boost: { icon: 'lightning-charge', label: 'Boost' },
-  fault: { icon: 'exclamation-triangle', label: 'Störung' },
 } as const

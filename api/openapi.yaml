@@ -565,8 +565,9 @@ paths:
         Validates and stores the Home Assistant settings. An absent or empty `token` keeps the
         stored one, `clearToken` deletes it. A new address requires the token to be sent again,
         so a stored token never goes to another host silently. Invalid values answer 400 with
-        `errors` keyed by field name (`url`, `token`, `entityId`, `refreshSeconds`); nothing is
-        stored then.
+        `errors` keyed by field name (`url`, `token`, `entityId`, `refreshSeconds`, `hotWaterMin`,
+        `hotWaterMax`); nothing is stored then. An absent `hotWaterMin` or `hotWaterMax` keeps
+        the stored value.
       security:
         - sessionCookie: []
       requestBody:
@@ -1571,7 +1572,7 @@ components:
     HomeAssistantSettings:
       type: object
       description: Home Assistant settings as the admin UI reads them; the token is never included.
-      required: [url, hasToken, entityId, displayOffWhenAway, refreshSeconds]
+      required: [url, hasToken, entityId, displayOffWhenAway, refreshSeconds, hotWaterMin, hotWaterMax]
       properties:
         url:
           type: string
@@ -1590,6 +1591,16 @@ components:
           minimum: 10
           maximum: 300
           description: Seconds between two fetches from Home Assistant.
+        hotWaterMin:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Temperature in °C at which the hot water tank is shown empty.
+        hotWaterMax:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Temperature in °C at which the hot water tank is shown full.
     HomeAssistantSettingsUpdate:
       type: object
       description: New Home Assistant settings, or the form values of a connection test.
@@ -1612,6 +1623,16 @@ components:
           type: integer
           minimum: 10
           maximum: 300
+        hotWaterMin:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Temperature in °C at which the tank is shown empty; absent keeps the stored value.
+        hotWaterMax:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Temperature in °C at which the tank is shown full; absent keeps the stored value.
     HomeAssistantTestResult:
       type: object
       description: Outcome of a connection test.
@@ -1662,6 +1683,8 @@ components:
             $ref: "#/components/schemas/HomeAssistantRoom"
         hotWater:
           $ref: "#/components/schemas/HomeAssistantHotWater"
+        heating:
+          $ref: "#/components/schemas/HomeAssistantHeating"
     MusicSettings:
       type: object
       description: Settings of the music module.
@@ -1791,7 +1814,7 @@ components:
     HomeAssistantRoom:
       type: object
       description: One heated room.
-      required: [name]
+      required: [name, heating, boost, window, fault]
       properties:
         name:
           type: string
@@ -1806,6 +1829,35 @@ components:
         status:
           type: string
           enum: [window, boost, fault]
+          description: Deprecated, kept for older dashboards; the booleans below are authoritative.
+        mode:
+          type: string
+          enum: [auto, manual, off]
+          description: Heating mode of the room; absent when Home Assistant reports none or an unknown one.
+        overrideUntil:
+          type: string
+          format: date-time
+          description: End of a manual change; present only when Home Assistant reports one.
+        heating:
+          type: boolean
+          description: The valve is open right now.
+        boost:
+          type: boolean
+          description: Boost is active.
+        window:
+          type: boolean
+          description: Heating is paused because a window is open.
+        fault:
+          type: boolean
+          description: The room does not get warm although it is heated.
+    HomeAssistantHeating:
+      type: object
+      description: State of the heating as a whole.
+      properties:
+        presence:
+          type: string
+          enum: [home, away, guest, off]
+          description: Presence mode of the heating; `away` means the setback is active. Absent when unknown.
     HomeAssistantHotWater:
       type: object
       description: State of the hot water supply.
@@ -1817,6 +1869,12 @@ components:
           type: number
           format: double
           description: Degrees Celsius.
+        level:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Fill level of the tank after the configured scale; only with `temperature`.
     CameraSettings:
       type: object
       description: Camera settings as the admin UI reads them; the stream address is never included.

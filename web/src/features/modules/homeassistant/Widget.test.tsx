@@ -7,6 +7,8 @@ import { hintIcon } from './icons.ts'
 
 const NBSP = ' '
 const base = { configured: true, updatedAt: '2026-12-06T09:00:00+00:00', hints: [], rooms: [] }
+/** A room as the server delivers it: the four flags are always there. */
+const flags = { heating: false, boost: false, window: false, fault: false }
 
 function setup(data: unknown | Response, layout = layoutOf({ bottomLeft: ['homeassistant'] })) {
   return mockApi({
@@ -105,21 +107,76 @@ describe('home assistant widget', () => {
     expect(row.querySelector('i')).toHaveClass('bi-bell')
   })
 
-  it('shows hot water rounded, plain when ready', async () => {
-    setup({ ...base, hotWater: { ready: true, temperature: 46.6 } })
-    renderWithProviders('/')
-    const row = await rowOf('Warmwasser')
-    expect(valueOf(row).textContent).toBe(`47${NBSP}°C`)
-    expect(row.querySelector('i')).toHaveClass('bi-droplet')
-    expect(row).not.toHaveClass('mirror-home__row--notready')
-  })
+  describe('hot water tank', () => {
+    const block = () => document.querySelector('.mirror-home__hotwater') as HTMLElement
+    const fill = () => block().querySelector('.mirror-home__hotwater-level') as SVGElement
 
-  it('marks hot water that is not ready with the accent class', async () => {
-    setup({ ...base, hotWater: { ready: false, temperature: 38 } })
-    renderWithProviders('/')
-    const row = await rowOf('Warmwasser')
-    expect(valueOf(row).textContent).toBe(`38${NBSP}°C · nicht bereit`)
-    expect(row).toHaveClass('mirror-home__row--notready')
+    it('shows temperature, name and state, and no row', async () => {
+      setup({ ...base, hints: [{ type: 'frost', level: 1, text: 'Hinweis' }], hotWater: { ready: true, temperature: 46.4, level: 0.5 } })
+      renderWithProviders('/')
+      await screen.findByText('Hinweis')
+      expect(within(block()).getByText('46°')).toBeInTheDocument()
+      expect(within(block()).getByText('Warmwasser')).toBeInTheDocument()
+      expect(within(block()).getByText('bereit')).toBeInTheDocument()
+      expect(document.querySelector('.mirror-home__rows')?.textContent).not.toContain('Warmwasser')
+      expect(block().querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+      expect(fill()).not.toHaveClass('mirror-home__hotwater-level--warn')
+    })
+
+    it('marks a tank that is not ready with the accent', async () => {
+      setup({ ...base, hotWater: { ready: false, temperature: 38, level: 0.3 } })
+      renderWithProviders('/')
+      await screen.findByText('nicht bereit')
+      expect(screen.getByText('nicht bereit')).toHaveClass('mirror-home__hotwater-state--warn')
+      expect(fill()).toHaveClass('mirror-home__hotwater-level--warn')
+    })
+
+    it.each([
+      [0.5, '28', '32'],
+      [0, '0', '60'],
+      [1, '56', '4'],
+      [undefined, '0', '60'],
+      [1.5, '56', '4'],
+      [-0.2, '0', '60'],
+    ])('fills the tank for level %s with height %s', async (level, height, y) => {
+      setup({ ...base, hotWater: { ready: true, temperature: 40, ...(level === undefined ? {} : { level }) } })
+      renderWithProviders('/')
+      await screen.findByText('Warmwasser')
+      expect(fill()).toHaveAttribute('height', height)
+      expect(fill()).toHaveAttribute('y', y)
+      const clip = fill().getAttribute('clip-path') as string
+      const id = /url\(#(.+)\)/.exec(clip)?.[1] as string
+      expect(document.getElementById(id)).not.toBeNull()
+    })
+
+    it('shows the block without temperature never', async () => {
+      const api = setup({ ...base, hotWater: { ready: true }, hints: [{ type: 'frost', level: 1, text: 'Sichtbar' }] })
+      renderWithProviders('/')
+      await screen.findByText('Sichtbar')
+      await settled(api)
+      expect(block()).toBeNull()
+      expect(screen.queryByText('Warmwasser')).not.toBeInTheDocument()
+    })
+
+    it('stands after the rooms, or after the rows without rooms', async () => {
+      setup({ ...base, hints: [{ type: 'frost', level: 1, text: 'Hinweis' }], hotWater: { ready: true, temperature: 50, level: 0.5 }, rooms: [{ name: 'Bad', current: 22 }] })
+      renderWithProviders('/')
+      await screen.findByText('Hinweis')
+      expect(document.querySelector('.mirror-home__rooms')?.nextElementSibling).toBe(block())
+    })
+
+    it('stands after the rows when there are no rooms', async () => {
+      setup({ ...base, hints: [{ type: 'frost', level: 1, text: 'Hinweis' }], hotWater: { ready: true, temperature: 50 } })
+      renderWithProviders('/')
+      await screen.findByText('Hinweis')
+      expect(document.querySelector('.mirror-home__rows')?.nextElementSibling).toBe(block())
+    })
+
+    it('is the only content when nothing else is there', async () => {
+      setup({ ...base, hotWater: { ready: true, temperature: 50 } })
+      renderWithProviders('/')
+      expect(await screen.findByText('50°')).toBeInTheDocument()
+    })
   })
 
   it('gives a hint no value and lets its text span the columns', async () => {
@@ -150,7 +207,7 @@ describe('home assistant widget', () => {
     expect(screen.queryByText(/Geschirrspüler|Backofen|Geklingelt/)).not.toBeInTheDocument()
   })
 
-  it('keeps the order hints, kitchen, doorbell, hot water, then the rooms', async () => {
+  it('keeps the order hints, kitchen, doorbell, then the rooms, then hot water', async () => {
     setup({
       ...base,
       hints: [{ type: 'frost', level: 1, text: 'Hinweis' }],
@@ -170,21 +227,22 @@ describe('home assistant widget', () => {
       ['Geschirrspüler', 'fertig'],
       ['Backofen', 'noch heiß'],
       ['Geklingelt', 'um 10:33'],
-      ['Warmwasser', `50${NBSP}°C`],
     ])
     const list = document.querySelector('.mirror-home__rows') as HTMLElement
     expect(list.nextElementSibling).toHaveClass('mirror-home__rooms')
+    expect(document.querySelector('.mirror-home__rooms')?.nextElementSibling).toHaveClass('mirror-home__hotwater')
   })
 
   it('shows rooms with a comma temperature, a dash and status symbols', async () => {
+    // Rooms of an older sensor: the server translates its single status into the flags.
     setup({
       ...base,
       rooms: [
-        { name: 'Wohnzimmer', current: 21.24 },
-        { name: 'Bad' },
-        { name: 'Küche', current: 20, status: 'window' },
-        { name: 'Büro', current: 22.5, status: 'boost' },
-        { name: 'Flur', current: 19, status: 'fault' },
+        { name: 'Wohnzimmer', current: 21.24, ...flags },
+        { name: 'Bad', ...flags },
+        { name: 'Küche', current: 20, status: 'window', ...flags, window: true },
+        { name: 'Büro', current: 22.5, status: 'boost', ...flags, boost: true },
+        { name: 'Flur', current: 19, status: 'fault', ...flags, fault: true },
       ],
     })
     renderWithProviders('/')
@@ -196,10 +254,70 @@ describe('home assistant widget', () => {
     expect(within(room('Küche')).getByText('20,0°')).toBeInTheDocument()
     expect(room('Küche').querySelector('i')).toHaveClass('bi-window')
     expect(room('Küche').querySelector('i')).toHaveAttribute('aria-label', 'Fenster offen')
-    expect(room('Büro').querySelector('i')).toHaveClass('bi-lightning-charge')
+    expect(room('Büro').querySelector('i')).toHaveClass('bi-chevron-double-up')
     expect(room('Büro').querySelector('i')).toHaveAttribute('title', 'Boost')
-    expect(room('Flur').querySelector('i')).toHaveClass('bi-exclamation-triangle', 'mirror-home__room-status--fault')
+    expect(room('Flur').querySelector('i')).toHaveClass('bi-exclamation-triangle', 'mirror-home__room-status--alert')
     expect(room('Flur').querySelector('i')).toHaveAttribute('aria-label', 'Störung')
+    expect(room('Küche').querySelector('i')).not.toHaveClass('mirror-home__room-status--alert')
+  })
+
+  it('shows what the heating does: icon, note below, dimmed temperatures when off', async () => {
+    setup({
+      ...base,
+      rooms: [
+        { name: 'Wohnzimmer', current: 21, target: 22, ...flags, heating: true, mode: 'auto' },
+        { name: 'Bad', current: 20, target: 22, ...flags, mode: 'manual', overrideUntil: '2026-12-06T20:30:00+01:00' },
+        { name: 'Kinderzimmer', current: 18, target: 5, ...flags, mode: 'off' },
+        { name: 'Büro', current: 22, target: 22, ...flags },
+      ],
+    })
+    renderWithProviders('/')
+    await screen.findByText('Wohnzimmer')
+    const room = (name: string) => screen.getByText(name).closest('li') as HTMLElement
+    expect(room('Wohnzimmer').querySelector('i')).toHaveClass('bi-fire')
+    expect(room('Wohnzimmer').querySelector('i')).toHaveAttribute('aria-label', 'Heizt')
+    expect(room('Wohnzimmer').querySelector('.mirror-home__room-note')).toBeNull()
+    expect(room('Bad').querySelector('i')).toHaveClass('bi-hand-index')
+    expect(room('Bad').querySelector('i')).toHaveAttribute('aria-label', 'Handbetrieb bis 20:30')
+    const note = room('Bad').querySelector('.mirror-home__room-note') as HTMLElement
+    expect(note).toHaveTextContent('bis 20:30')
+    expect(note.parentElement).toBe(room('Bad'))
+    expect(room('Kinderzimmer').querySelector('i')).toBeNull()
+    expect(room('Kinderzimmer').querySelector('.mirror-home__room-note')).toHaveTextContent('aus')
+    expect(room('Kinderzimmer').querySelector('.mirror-home__room-temperature')).toHaveClass('mirror-home__room-temperature--dim')
+    expect(room('Bad').querySelector('.mirror-home__room-temperature')).not.toHaveClass('mirror-home__room-temperature--dim')
+    expect(room('Büro').querySelector('i')).toBeNull()
+    expect(room('Büro').querySelector('.mirror-home__room-note')).toBeNull()
+  })
+
+  it.each([
+    ['away', true],
+    ['home', false],
+    ['guest', false],
+    ['off', false],
+    [undefined, false],
+  ])('shows the setback line only for presence %s', async (presence, shown) => {
+    setup({
+      ...base,
+      rooms: [{ name: 'Wohnzimmer', current: 21, ...flags }],
+      ...(presence ? { heating: { presence } } : {}),
+    })
+    renderWithProviders('/')
+    await screen.findByText('Wohnzimmer')
+    const line = screen.queryByText('Abgesenkt – niemand zuhause')
+    if (shown) {
+      expect(line).toBeInTheDocument()
+      expect(line?.nextElementSibling).toHaveClass('mirror-home__rooms')
+    } else {
+      expect(line).toBeNull()
+    }
+  })
+
+  it('shows no setback line without rooms', async () => {
+    setup({ ...base, heating: { presence: 'away' }, hints: [{ type: 'frost', level: 1, text: 'Hinweis' }] })
+    renderWithProviders('/')
+    await screen.findByText('Hinweis')
+    expect(screen.queryByText('Abgesenkt – niemand zuhause')).toBeNull()
   })
 
   it('shows the target next to the current temperature, whole numbers without decimals', async () => {
@@ -209,7 +327,7 @@ describe('home assistant widget', () => {
         { name: 'Wohnzimmer', current: 23, target: 23 },
         { name: 'Bad', current: 21.1, target: 18.5 },
         { name: 'Flur', current: 20 },
-        { name: 'Büro', target: 19, status: 'boost' },
+        { name: 'Büro', target: 19, status: 'boost', ...flags, boost: true },
       ],
     })
     renderWithProviders('/')
@@ -224,7 +342,7 @@ describe('home assistant widget', () => {
     expect(within(room('Büro')).getByText('/ 19°')).toBeInTheDocument()
     // The status symbol follows the target.
     const temperature = room('Büro').querySelector('.mirror-home__room-temperature') as HTMLElement
-    expect(temperature.lastElementChild).toHaveClass('bi-lightning-charge')
+    expect(temperature.lastElementChild).toHaveClass('bi-chevron-double-up')
   })
 
   it.each([
@@ -258,8 +376,7 @@ describe('home assistant widget', () => {
     const room2 = screen.getByText('Raum 2').closest('li') as HTMLElement
     expect(within(room2).getByText('21,1°')).toBeInTheDocument()
     expect(within(room2).getByText('/ 18°')).toBeInTheDocument()
-    const row = await rowOf('Warmwasser')
-    expect(valueOf(row).textContent).toBe(`46${NBSP}°C`)
+    expect(within(document.querySelector('.mirror-home__hotwater') as HTMLElement).getByText('46°')).toBeInTheDocument()
   })
 
   it('rounds the dishwasher progress', async () => {
@@ -269,7 +386,7 @@ describe('home assistant widget', () => {
   })
 
   it('orders current, target and status in the temperature line', async () => {
-    setup({ ...base, rooms: [{ name: 'Büro', current: 22, target: 21, status: 'window' }] })
+    setup({ ...base, rooms: [{ name: 'Büro', current: 22, target: 21, status: 'window', ...flags, window: true }] })
     renderWithProviders('/')
     await screen.findByText('Büro')
     const span = document.querySelector('.mirror-home__room-temperature') as HTMLElement

@@ -458,7 +458,7 @@ export interface paths {
         get: operations["getHomeAssistantSettings"];
         /**
          * Change the Home Assistant settings
-         * @description Validates and stores the Home Assistant settings. An absent or empty `token` keeps the stored one, `clearToken` deletes it. A new address requires the token to be sent again, so a stored token never goes to another host silently. Invalid values answer 400 with `errors` keyed by field name (`url`, `token`, `entityId`, `refreshSeconds`); nothing is stored then.
+         * @description Validates and stores the Home Assistant settings. An absent or empty `token` keeps the stored one, `clearToken` deletes it. A new address requires the token to be sent again, so a stored token never goes to another host silently. Invalid values answer 400 with `errors` keyed by field name (`url`, `token`, `entityId`, `refreshSeconds`, `hotWaterMin`, `hotWaterMax`); nothing is stored then. An absent `hotWaterMin` or `hotWaterMax` keeps the stored value.
          */
         put: operations["updateHomeAssistantSettings"];
         post?: never;
@@ -1059,6 +1059,10 @@ export interface components {
             displayOffWhenAway: boolean;
             /** @description Seconds between two fetches from Home Assistant. */
             refreshSeconds: number;
+            /** @description Temperature in °C at which the hot water tank is shown empty. */
+            hotWaterMin: number;
+            /** @description Temperature in °C at which the hot water tank is shown full. */
+            hotWaterMax: number;
         };
         /** @description New Home Assistant settings, or the form values of a connection test. */
         HomeAssistantSettingsUpdate: {
@@ -1070,6 +1074,10 @@ export interface components {
             entityId: string;
             displayOffWhenAway: boolean;
             refreshSeconds: number;
+            /** @description Temperature in °C at which the tank is shown empty; absent keeps the stored value. */
+            hotWaterMin?: number;
+            /** @description Temperature in °C at which the tank is shown full; absent keeps the stored value. */
+            hotWaterMax?: number;
         };
         /** @description Outcome of a connection test. */
         HomeAssistantTestResult: {
@@ -1105,6 +1113,7 @@ export interface components {
             doorbellAt?: string;
             rooms: components["schemas"]["HomeAssistantRoom"][];
             hotWater?: components["schemas"]["HomeAssistantHotWater"];
+            heating?: components["schemas"]["HomeAssistantHeating"];
         };
         /** @description Settings of the music module. */
         MusicSettings: {
@@ -1202,8 +1211,37 @@ export interface components {
              * @description Target temperature in degrees Celsius.
              */
             target?: number;
-            /** @enum {string} */
+            /**
+             * @description Deprecated, kept for older dashboards; the booleans below are authoritative.
+             * @enum {string}
+             */
             status?: "window" | "boost" | "fault";
+            /**
+             * @description Heating mode of the room; absent when Home Assistant reports none or an unknown one.
+             * @enum {string}
+             */
+            mode?: "auto" | "manual" | "off";
+            /**
+             * Format: date-time
+             * @description End of a manual change; present only when Home Assistant reports one.
+             */
+            overrideUntil?: string;
+            /** @description The valve is open right now. */
+            heating: boolean;
+            /** @description Boost is active. */
+            boost: boolean;
+            /** @description Heating is paused because a window is open. */
+            window: boolean;
+            /** @description The room does not get warm although it is heated. */
+            fault: boolean;
+        };
+        /** @description State of the heating as a whole. */
+        HomeAssistantHeating: {
+            /**
+             * @description Presence mode of the heating; `away` means the setback is active. Absent when unknown.
+             * @enum {string}
+             */
+            presence?: "home" | "away" | "guest" | "off";
         };
         /** @description State of the hot water supply. */
         HomeAssistantHotWater: {
@@ -1213,6 +1251,11 @@ export interface components {
              * @description Degrees Celsius.
              */
             temperature?: number;
+            /**
+             * Format: double
+             * @description Fill level of the tank after the configured scale; only with `temperature`.
+             */
+            level?: number;
         };
         /** @description Camera settings as the admin UI reads them; the stream address is never included. */
         CameraSettings: {

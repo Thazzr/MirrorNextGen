@@ -19,6 +19,8 @@ automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages gener
 - **homeassistant**: Hinweis-Symbole für Ignaz und Boiler
 - **music**: Musik-Widget und Verwaltungsseite
 - **layout**: Musik in der Vorgabe-Anordnung
+- **homeassistant**: Heizungsstatus je Raum im Modul Zuhause
+- **homeassistant**: Warmwasser als Speicher mit Füllstand
 
 ### Changed
 
