@@ -1,0 +1,48 @@
+/* Home Assistant block above the shopping list in the bottom-left region; same width and padding as .mirror-bring. */
+.mirror-home {
+  background: transparent;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(.7rem, 1.2vw, 1.2rem);
+  max-width: 100%;
+  padding: clamp(.7rem, 1.7vw, 1rem);
+  pointer-events: none;
+  width: min(880px, 62vw);
+}
+.mirror-home__rows { display: flex; flex-direction: column; gap: clamp(3px, .3vw, 5px); list-style: none; margin: 0; padding: 0; }
+.mirror-home__row {
+  align-items: center;
+  color: #fff;
+  display: grid;
+  font-size: clamp(1.1rem, 1.6vw, 1.7rem);
+  font-weight: 600;
+  gap: clamp(.85rem, 1.5vw, 1.8rem);
+  grid-template-columns: auto minmax(0, 1fr);
+  letter-spacing: .025rem;
+}
+.mirror-home__symbol { align-items: center; display: inline-flex; height: clamp(2rem, 2.6vw, 2.8rem); justify-content: center; width: clamp(2rem, 2.6vw, 2.8rem); }
+.mirror-home__symbol i { font-size: clamp(1.2rem, 2vw, 1.6rem); line-height: 1; }
+.mirror-home__text { min-width: 0; overflow-wrap: anywhere; }
+.mirror-home__row--level2, .mirror-home__row--notready { color: var(--mirror-accent); }
+.mirror-home__row--level3 { color: #ff6b6b; font-weight: 700; }
+.mirror-home__rooms {
+  display: grid;
+  gap: clamp(.55rem, .8vw, .65rem);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mirror-home__room { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.mirror-home__room-name {
+  color: var(--mirror-muted);
+  font-size: clamp(.85rem, 1.1vw, 1.05rem);
+  letter-spacing: .03rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mirror-home__room-temperature { align-items: center; color: #fff; display: flex; font-size: clamp(1.4rem, 2vw, 2.1rem); font-weight: 600; gap: .35rem; }
+.mirror-home__room-status { font-size: .75em; line-height: 1; }
+.mirror-home__room-status--fault { color: #ff6b6b; }

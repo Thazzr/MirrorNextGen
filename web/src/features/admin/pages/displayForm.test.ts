@@ -29,4 +29,9 @@ describe('statusText', () => {
     })
     expect(text).toBe('Monitor laut Zeitplan an · nächste Schaltung morgen 01:00 (aus)')
   })
+
+  it('says nobody is home when the monitor is off because of absence', () => {
+    const text = statusText({ ...base, powerOn: false, reason: 'absent', now: '2026-06-10T10:00:00+02:00' })
+    expect(text).toBe('Monitor aus · niemand zuhause')
+  })
 })

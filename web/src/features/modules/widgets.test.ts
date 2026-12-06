@@ -7,6 +7,11 @@ describe('resolveWidget', () => {
     expect(resolveWidget('clock')?.instanceId).toBeUndefined()
   })
 
+  it('resolves the home assistant module', () => {
+    expect(resolveWidget('homeassistant')?.Widget).toBe(widgets.homeassistant)
+    expect(widgets.homeassistant).toBeDefined()
+  })
+
   it('resolves prefix keys with the instance id after the prefix', () => {
     expect(resolveWidget('calendar:abc')?.instanceId).toBe('abc')
     expect(resolveWidget('calendar:a:b')?.instanceId).toBe('a:b')

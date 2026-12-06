@@ -54,6 +54,7 @@ describe('overview tiles of the module registry', () => {
       '/admin/calendar',
       '/admin/icons',
       '/admin/bring',
+      '/admin/homeassistant',
       '/admin/logbook',
       '/admin/system',
       '/admin/account',
