@@ -21,6 +21,7 @@ automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages gener
 - **layout**: Musik in der Vorgabe-Anordnung
 - **homeassistant**: Heizungsstatus je Raum im Modul Zuhause
 - **homeassistant**: Warmwasser als Speicher mit Füllstand
+- **music**: Eine Wiedergabe quer mit Cover links und Text rechts
 
 ### Changed
 
