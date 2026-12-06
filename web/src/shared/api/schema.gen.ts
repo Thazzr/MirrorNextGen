@@ -951,6 +951,8 @@ export interface components {
             testPattern: boolean;
             /** @description False while the night schedule, the test switch-off or the absence of everybody (Home Assistant, if the setting asks for it) wants the monitor off. Agents and dashboards that predate this field treat a missing value as true. */
             powerOn: boolean;
+            /** @description Opaque value that changes when stored settings change and on every server start. The dashboard reloads its data when it changes; older agents ignore the field. */
+            settingsRevision: string;
         };
         /** @description Weather settings as the admin UI reads them; the API key is never included. */
         WeatherSettings: {

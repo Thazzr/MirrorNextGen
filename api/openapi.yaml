@@ -1379,7 +1379,7 @@ components:
     KioskState:
       type: object
       description: Target state of the screen as the kiosk agent applies it.
-      required: [rotation, output, testPattern, powerOn]
+      required: [rotation, output, testPattern, powerOn, settingsRevision]
       properties:
         rotation:
           type: integer
@@ -1397,6 +1397,11 @@ components:
             False while the night schedule, the test switch-off or the absence of everybody
             (Home Assistant, if the setting asks for it) wants the monitor off.
             Agents and dashboards that predate this field treat a missing value as true.
+        settingsRevision:
+          type: string
+          description: >-
+            Opaque value that changes when stored settings change and on every server start.
+            The dashboard reloads its data when it changes; older agents ignore the field.
     WeatherSettings:
       type: object
       description: Weather settings as the admin UI reads them; the API key is never included.

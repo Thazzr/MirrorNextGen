@@ -7,6 +7,7 @@ import { Region } from './Region.tsx'
 import { DiagnoseOverlay } from './DiagnoseOverlay.tsx'
 import { RotatedViewport } from './RotatedViewport.tsx'
 import { useReloadOnNewBuild } from './useReloadOnNewBuild.ts'
+import { useRefreshOnSettingsChange } from './useRefreshOnSettingsChange.ts'
 import { normalizeRotation, useBrowserRotation } from './useBrowserRotation.ts'
 import './dashboard.css'
 
@@ -37,6 +38,8 @@ export function DashboardPage() {
     queryFn: async () => unwrap(await api.GET('/api/v1/kiosk/state')),
     refetchInterval: kioskStateInterval,
   })
+
+  useRefreshOnSettingsChange(kioskState.data?.settingsRevision)
 
   const layoutQuery = useQuery({
     queryKey: ['dashboard', 'layout'],

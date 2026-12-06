@@ -49,10 +49,11 @@ func (s *Server) UpdateDisplaySettings(_ context.Context, request UpdateDisplayS
 func (s *Server) GetKioskState(_ context.Context, _ GetKioskStateRequestObject) (GetKioskStateResponseObject, error) {
 	d := s.settings.Get().Display
 	return GetKioskState200JSONResponse{
-		Rotation:    KioskStateRotation(d.Rotation),
-		Output:      d.Output,
-		TestPattern: d.TestPattern,
-		PowerOn:     s.display.PowerOn(),
+		Rotation:         KioskStateRotation(d.Rotation),
+		Output:           d.Output,
+		TestPattern:      d.TestPattern,
+		PowerOn:          s.display.PowerOn(),
+		SettingsRevision: s.settings.Revision(),
 	}, nil
 }
 

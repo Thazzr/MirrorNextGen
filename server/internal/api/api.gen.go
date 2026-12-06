@@ -1144,6 +1144,9 @@ type KioskState struct {
 	// Rotation Rotation in degrees clockwise.
 	Rotation KioskStateRotation `json:"rotation"`
 
+	// SettingsRevision Opaque value that changes when stored settings change and on every server start. The dashboard reloads its data when it changes; older agents ignore the field.
+	SettingsRevision string `json:"settingsRevision"`
+
 	// TestPattern Shows the diagnose overlay on the mirror.
 	TestPattern bool `json:"testPattern"`
 }
