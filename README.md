@@ -1,12 +1,12 @@
 # MirrorNextGen
 
-Der Nachfolger von SmartMirror2: ein schlanker Smart Mirror für einen **Raspberry Pi 5** mit **Ubuntu 26.04 LTS Server** (ohne Desktop). Alles läuft in Docker. Das Dashboard erscheint im Vollbild auf einem WQHD-Monitor im Hochformat (1440×2560). Die Drehung lässt sich in der App einstellen.
+Der Nachfolger von SmartMirror2, inzwischen im Einsatz: ein schlanker Smart Mirror für einen **Raspberry Pi 5** mit **Ubuntu 26.04 LTS Server** (ohne Desktop). Alles läuft in Docker. Das Dashboard erscheint im Vollbild auf einem WQHD-Monitor im Hochformat (1440×2560). Die Drehung lässt sich in der App einstellen.
 
-> **Stand: Phase 7 (Logbuch, Update-Knopf) abgeschlossen – funktional vollständig, die Abnahme am Pi steht aus.**
-> - **Verwaltung unter `/admin`:** Anordnung, Anzeige (mit Nachtruhe), Wetter, Kamera, WLAN-QR-Code, Kalender (Kalender, Bereiche, Regeln, Vorschau), Symbole, Bring!-Einkaufsliste, Logbuch, System (Version, Update per Knopf) und Konto.
-> - **Dashboard:** Es zeigt die Module Uhr, Wetter, Kamera, Kalender-Bereiche, Schichten, Bring! und WLAN-QR-Code in der eingestellten Anordnung, im Look von SmartMirror2.
-> - **Kiosk-Container:** Er zeigt das Dashboard per Cage und Chromium im Vollbild, dreht es zur Laufzeit und schaltet den Monitor zur Nachtruhe aus. Die Abnahme am Pi steht noch aus (siehe [`deploy/INSTALL.md`](deploy/INSTALL.md)).
-> - **Noch offen:** die Abnahme am Gerät nach [`deploy/INSTALL.md`](deploy/INSTALL.md) (Anzeige, Drehung, Nachtruhe, Kamera, Update-Dienst).
+> **Stand: im Einsatz am Spiegel im Esszimmer; SmartMirror2 ist abgelöst. Neu: Home-Assistant-Anbindung (Phase 8).**
+> - **Verwaltung unter `/admin`:** Anordnung, Anzeige (mit Nachtruhe), Wetter, Kamera, WLAN-QR-Code, Kalender (Kalender, Bereiche, Regeln, Vorschau), Symbole, Bring!-Einkaufsliste, Home Assistant, Logbuch, System (Version, Update per Knopf) und Konto.
+> - **Dashboard:** Es zeigt die Module Uhr, Wetter, Kamera, Kalender-Bereiche, Schichten, Bring!, Zuhause und WLAN-QR-Code in der eingestellten Anordnung, im Look von SmartMirror2.
+> - **Kiosk-Container:** Er zeigt das Dashboard per Cage und Chromium im Vollbild, dreht es zur Laufzeit und schaltet den Monitor zur Nachtruhe aus und, wenn gewünscht, wenn niemand zuhause ist.
+> - **Noch offen:** die Abnahme der Home-Assistant-Anbindung am Gerät (siehe [`deploy/INSTALL.md`](deploy/INSTALL.md), Abschnitt „Home Assistant“).
 
 ## Architektur
 
@@ -26,7 +26,7 @@ Pi 5 · Ubuntu 26.04 Server · Host: nur Docker (docker compose up -d)
 | Pfad | Inhalt |
 |---|---|
 | `api/` | OpenAPI-Vertrag |
-| `server/` | Go-Modul: `cmd/mirror` (Server), `cmd/kioskd` (Kiosk-Agent), `internal/{api,auth,bring,calendar,camera,config,display,fsutil,httpserver,icons,kiosk,logbook,modules,settings,update,weather,web,wifi}` |
+| `server/` | Go-Modul: `cmd/mirror` (Server), `cmd/kioskd` (Kiosk-Agent), `internal/{api,auth,bring,calendar,camera,config,display,fsutil,homeassistant,httpserver,icons,kiosk,logbook,modules,settings,update,weather,web,wifi}` |
 | `web/` | React-App (`src/app`, `src/shared`, `src/features/{dashboard,admin,modules}`); je Modul ein Ordner mit Widget und Admin-Seite; die Verwaltung (Mantine) lädt als eigener Chunk; `src/vendor/go2rtc` ist der Player von go2rtc (MIT) |
 | `kiosk/` | Dockerfile des Kiosk-Images (Cage, Chromium, kioskd) |
 | `deploy/` | `compose.yaml`, `.env.example`, `INSTALL.md` (Installation auf dem Pi) und `host/` (Update-Dienst für den Host) |
@@ -76,7 +76,7 @@ Die Verwaltung liegt unter `/admin` und funktioniert am Handy wie am Rechner.
 - **Fehlversuche:** Nach 5 falschen Passwörtern in 15 Minuten sperrt der Server weitere Versuche dieser Adresse vorübergehend.
 - **Einstellungen:** Sie liegen in `<MIRROR_DATA_DIR>/settings.json`. Eine unlesbare oder fremde Datei wird als `settings.json.discarded-<Zeit>` beiseitegelegt, und der Server startet mit Standardwerten.
 - **Passwort vergessen:** Server stoppen, `admin.json` im Datenverzeichnis löschen, neu starten und neu einrichten.
-- **Module und Anordnung:** Der Spiegel besteht aus Modulen: Uhr, Wetter, Kamera, WLAN-QR-Code, je ein Modul pro Kalender-Bereich und Bring!. Unter „Anordnung“ legst du fest, welches Modul in welcher der fünf Regionen steht: oben links, oben rechts, Mitte, unten links, unten rechts. Was nicht eingeordnet ist, bleibt aus.
+- **Module und Anordnung:** Der Spiegel besteht aus Modulen: Uhr, Wetter, Kamera, WLAN-QR-Code, je ein Modul pro Kalender-Bereich, Bring! und Zuhause. Unter „Anordnung“ legst du fest, welches Modul in welcher der fünf Regionen steht: oben links, oben rechts, Mitte, unten links, unten rechts. Was nicht eingeordnet ist, bleibt aus.
 - **Wetter:** Es braucht einen OpenWeather-API-Key mit dem Abo „One Call API 3.0“ (1.000 Abrufe am Tag sind kostenlos).
 - **Kalender:**
   - Du trägst beliebig viele private iCal-Links ein (Google, iCloud, Outlook) und legst Bereiche an, entweder Terminlisten oder eine Schichtanzeige für den Dienstplan. Neue Bereiche erscheinen oben links.
@@ -86,6 +86,11 @@ Die Verwaltung liegt unter `/admin` und funktioniert am Handy wie am Rechner.
   - Die iCal-Adressen bleiben auf dem Server.
 - **Symbole:** eigene SVG- oder PNG-Dateien bis 256 KB. SVGs werden auf aktive Inhalte geprüft.
 - **Bring!:** Anmeldung mit E-Mail und Passwort deines Bring!-Kontos; die Liste wählst du aus. Am Spiegel erscheinen bis zu 18 Einträge.
+- **Home Assistant (Modul „Zuhause“):**
+  - Der Spiegel liest alle 30 Sekunden einen Sensor aus Home Assistant (Vorgabe `sensor.spiegel`), nur lesend, mit dem Token eines eigenen HA-Benutzers ohne Admin-Rechte. Das Token bleibt auf dem Server.
+  - Am Spiegel erscheinen Hinweise (Alarm rot, wichtig gelb), Geschirrspüler und Backofen, das letzte Klingeln, die Raumtemperaturen und das Warmwasser. Was davon kommt, legt der Sensor in Home Assistant fest.
+  - Mit „Bildschirm aus, wenn niemand zuhause“ geht der Monitor aus, solange Home Assistant Abwesenheit meldet. Ist Home Assistant nicht erreichbar, bleibt er an.
+  - Einrichtung in [`deploy/INSTALL.md`](deploy/INSTALL.md), Abschnitt „Home Assistant“.
 - **Nachtruhe (unter „Anzeige“):** Aus- und Einschaltzeit, auch über Mitternacht, in der Zeitzone aus `TZ`. Der Kiosk schaltet den Monitor per `wlr-randr` aus, das Dashboard zeigt in der Zeit nur Schwarz und arbeitet nicht. Ein Knopf schaltet den Monitor zum Test 10 Sekunden aus.
 - **Logbuch:** die letzten 500 Meldungen des Servers seit dem Start, filterbar nach Warnungen und Fehlern. Die Kachel zählt Warnungen und Fehler.
 - **System:** installierte Version und **Update per Knopf**. Der Server legt nur eine Anfrage-Datei in `MIRROR_CONTROL_DIR` ab, ein systemd-Dienst auf dem Host (`deploy/host/`) holt die neuen Images und startet neu. Einrichtung in [`deploy/INSTALL.md`](deploy/INSTALL.md), Abschnitt „Updates per Knopf“.
@@ -155,6 +160,7 @@ Die Schritt-für-Schritt-Anleitung für den Pi 5 mit Ubuntu 26.04 Server (Anzeig
 | 5 | 0.5.0 | Kalender (Neuentwurf: Bereiche, Regeln mit Vorschau, Schichtanzeige), Icon-Bibliothek, Bring! |
 | 6 | 0.6.0 | Kamera (go2rtc) und Nachtruhe |
 | 7 | 0.7.0 | Update-Knopf und Logbuch |
+| 8 | 0.10.0 | Home Assistant: Modul „Zuhause“, Bildschirm aus bei Abwesenheit |
 
 ## Mitarbeit
 

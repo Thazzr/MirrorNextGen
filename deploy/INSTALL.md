@@ -112,6 +112,24 @@ Der Dienst `camera` (go2rtc) startet mit `docker compose up -d` von selbst und b
 
 Läuft die Kamera nicht: `docker compose logs camera mirror`. Der Spiegel versucht die Anmeldung bei go2rtc mit wachsenden Abständen erneut, bis der Dienst bereit ist. Veröffentliche Port 1984 nie ins Netz: Die API von go2rtc hat keine Anmeldung und kann Befehle ausführen.
 
+## Home Assistant (optional)
+
+Der Spiegel liest einen einzigen Sensor aus Home Assistant (Vorgabe `sensor.spiegel`). Er fragt ihn alle 30 Sekunden per `GET /api/states/<sensor>` ab, nur lesend. Home Assistant schickt nichts an den Spiegel, und der Spiegel steuert nichts in Home Assistant. Welche Hinweise, Geräte und Räume erscheinen, legt der Sensor in Home Assistant fest (Datenvertrag Version 1).
+
+1. **In Home Assistant:**
+   - einen eigenen Benutzer „Spiegel“ **ohne Admin-Rechte** anlegen;
+   - als dieser Benutzer unter Profil → Sicherheit ein **langlebiges Zugriffstoken** erzeugen.
+2. **Netz:** Der Pi muss Home Assistant auf Port 8123 erreichen. Liegen Spiegel und Home Assistant in verschiedenen VLANs, muss die Firewall Port 8123 vom Pi zu Home Assistant zulassen. Ein IPS darf die Abfrage alle 30 Sekunden nicht blockieren.
+3. **Am Spiegel:**
+   - Admin → **Home Assistant**: Adresse (z. B. `http://10.10.20.10:8123`, ohne Pfad), Token und Sensor eintragen.
+   - **Verbindung testen** muss „Verbunden – …“ melden; erst dann speichern.
+   - Das Token bleibt auf dem Pi und erscheint nie im Browser oder im Log.
+   - Änderst du später die Adresse, gib das Token erneut ein.
+4. **Anordnung:** Das Modul **Zuhause** steht in der Standardanordnung unten links über Bring!. Auf einer bestehenden Installation fügst du es unter Admin → Anordnung hinzu.
+5. **Bildschirm bei Abwesenheit:** Der Schalter **Bildschirm aus, wenn niemand zuhause** schaltet den Monitor aus, solange der Sensor `anwesend: false` meldet. Ist Home Assistant nicht erreichbar oder liefert Unbrauchbares, bleibt der Monitor an. Test-Aus und Nachtruhe haben Vorrang.
+
+Läuft die Abfrage nicht: Admin → Logbuch zeigt Wechsel zwischen „home assistant reachable“ und „home assistant not reachable“ mit der Fehlerart (`unreachable`, `unauthorized`, `not_found`, `invalid`).
+
 ## 7. Abnahme-Checkliste (am Gerät prüfen)
 
 - [ ] Das Dashboard steht im Vollbild auf dem Monitor, ohne Cursor und ohne Rahmen.
@@ -121,6 +139,11 @@ Läuft die Kamera nicht: `docker compose logs camera mirror`. Der Spiegel versuc
 - [ ] `docker compose logs kiosk` zeigt die angewendeten Drehungen (Einträge „applied screen state“ mit `rotation` und `output`).
 - [ ] Admin → Anzeige → **Monitor 10 Sekunden ausschalten**: Der Monitor geht innerhalb von etwa 5 Sekunden aus und nach etwa 10 Sekunden wieder an, mit derselben Drehung wie vorher.
 - [ ] Nachtruhe mit einer Ausschaltzeit kurz nach jetzt speichern: Der Monitor geht zur eingestellten Minute aus und zur Einschaltzeit wieder an.
+- [ ] Home Assistant (falls eingerichtet):
+  - [ ] **Verbindung testen** meldet Erfolg.
+  - [ ] Das Modul **Zuhause** zeigt echte Daten.
+  - [ ] Mit **Bildschirm aus, wenn niemand zuhause** und `anwesend: false` in Home Assistant geht der Monitor binnen etwa einer Minute aus, und das Logbuch zeigt „home assistant: nobody home“. Wieder anwesend: Der Monitor geht an.
+  - [ ] Mit falscher Adresse bleibt der Monitor an, und das Modul zeigt die Fehlermeldung.
 
 Notiere Abweichungen, besonders den Namen des Ausgangs (z. B. `HDMI-A-1`) und welche Drehung zur Aufstellung deines Monitors passt.
 

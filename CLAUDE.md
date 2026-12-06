@@ -1,6 +1,6 @@
 # MirrorNextGen – Projektregeln
 
-Diese Datei ist die **einzige Regelquelle** des Repos (`AGENTS.md` verweist nur hierher). Den Entwicklungsablauf hat MirrorNextGen aus dem Schwesterprojekt Core übernommen und an Go/TypeScript angepasst. Layout und Design des Dashboards stammen aus SmartMirror2, das weiterläuft, bis MirrorNextGen es ersetzt.
+Diese Datei ist die **einzige Regelquelle** des Repos (`AGENTS.md` verweist nur hierher). Den Entwicklungsablauf hat MirrorNextGen aus dem Schwesterprojekt Core übernommen und an Go/TypeScript angepasst. Layout und Design des Dashboards stammen aus SmartMirror2, das MirrorNextGen inzwischen abgelöst hat.
 
 ## Was das Projekt ist
 
@@ -61,12 +61,13 @@ Pi 5 · Ubuntu 26.04 Server · Host: nur Docker
 
 ## Projektstand
 
-- Frühe Entwicklung, **noch nicht im Einsatz**. Es gibt keine Bestandsdaten, die erhalten werden müssten: Das Einstellungsformat darf sich brechend ändern (dann `schemaVersion` erhöhen und alte Dateien verwerfen, keine Migration).
+- **Im Einsatz** (Nutzerangabe 2026-12-06): MirrorNextGen läuft produktiv am Spiegel im Esszimmer und hat SmartMirror2 abgelöst. Updates kommen über den Update-Knopf auf das Gerät.
+- **Bestandsdaten zählen.** `settings.json` enthält echte Zugänge, Kalender und die Anordnung. Änderungen am Einstellungsformat bleiben additiv: ein neuer Abschnitt mit Vorgaben, ohne `schemaVersion`-Sprung, bestehende Werte (auch die Anordnung) unverändert. Ein Bruch braucht eine Migration. Dass eine Datei mit fremder Version beiseitegelegt wird, ist nur noch ein Rückfall, kein geplanter Weg.
 - SmartMirror2 bleibt Vorlage für Layout und Design, aber kein Code wird übernommen, ohne ihn zu verstehen. Bekannte Schwächen dort, die hier **nicht** wiederholt werden:
   - Serientermine wurden nicht expandiert;
   - die Display-Steuerung führte frei eingegebene Shell-Befehle aus;
   - Updates bauten die App auf dem Pi neu.
-- HomeConnect und Roborock gehören nicht zum Umfang.
+- HomeConnect und Roborock gehören nicht zum Umfang. Küchengeräte erscheinen nur über den Home-Assistant-Sensor.
 
 ## Architektur-Regeln
 
@@ -102,8 +103,17 @@ Pi 5 · Ubuntu 26.04 Server · Host: nur Docker
 - **Updates per Knopf laufen auf dem Host, nicht im Container.** Der Server schreibt nur `update-request` atomar in `MIRROR_CONTROL_DIR` und liest `update-status.json` (`internal/update`); `deploy/host/mirror-update.sh` (systemd-`.path`-Unit) führt `docker compose pull` und `up -d` aus. Der `mirror`-Container bekommt dafür weder Docker-Socket noch Rechte.
 - **Drehung und Monitor-Schaltung gehören dem Kiosk-Agenten.** `kioskd` liest den Sollzustand vom Server (`GET /api/v1/kiosk/state`, mit `rotation` und `powerOn`) und setzt ihn per `wlr-randr` am Compositor. Der `mirror`-Container braucht dafür keine Rechte.
   - Die Nachtruhe berechnet der Server (`internal/display`, reine Funktionen mit `now`, Aus-Zeit inklusive, Ein-Zeit exklusive).
+  - Vorrang beim Ausschalten: Test-Aus vor Nachtruhe vor Abwesenheit (`absent`, siehe Home Assistant). An ist der Monitor nur, wenn keiner davon aus verlangt; `nextSwitchAt` bleibt die Nachtruhe.
   - `kioskd` schaltet mit `--off`/`--on`, setzt nach `--on` die Drehung neu und bleibt beim zuletzt geschalteten Ausgang, auch wenn er ausgeschaltet als `enabled: false` erscheint.
   - Das Dashboard rendert bei `powerOn: false` nur eine schwarze Fläche (Rückfall für Monitore, die das Abschalten ignorieren, und keine Arbeit in der Nacht).
+- **Home Assistant nur lesen** (Nutzerentscheidung 2026-12-06).
+  - Abruf: `internal/homeassistant` fragt alle 10–300 s (Vorgabe 30) `GET {url}/api/states/{entityId}` ab (Vorgabe `sensor.spiegel`). Das Token gehört einem eigenen HA-Benutzer „Spiegel“ ohne Admin-Rechte.
+  - Keine Gegenrichtung: HA schickt nichts an den Spiegel, der Spiegel steuert nichts in HA und hat keinen Steuer-Endpunkt dafür.
+  - Inhalte legt HA fest: Der Sensor liefert fertige Texte und Werte (Datenvertrag Version 1 in `attributes`: `version`, `anwesend`, `hinweise`, `kueche`, `klingel`, `raeume`, `warmwasser`), der Spiegel stellt sie nur dar. Einzelne Entitäten wählt man nicht im Spiegel aus.
+  - Auswertung: Unbekannte Felder werden ignoriert, ein Feld mit falschem Typ fällt einzeln weg. `version` ≠ 1 ist ein Fehler.
+  - Das Token ist ein Geheimnis. Der Client folgt keinen Weiterleitungen, und bei einer neuen Adresse muss das Token neu eingegeben werden, damit es nie unbemerkt an einen anderen Rechner geht. Das Logbuch schreibt nur bei Wechseln (erreichbar/nicht erreichbar, anwesend/abwesend) und nennt nur den Host.
+  - Anwesenheit: `Present(last, now)` ist eine reine Funktion. „Niemand zuhause“ gilt nur bei einem erfolgreichen, aktuellen Abruf (höchstens max(2 min, 2 × Intervall) alt) mit `version` 1 und `anwesend: false`. In jedem anderen Fall gilt „zuhause“: Ist HA weg oder liefert Unbrauchbares, bleibt der Bildschirm an. Abgeschaltet wird nur mit der Einstellung „Bildschirm aus, wenn niemand zuhause“.
+  - Dashboard: Es zeigt die letzten Daten bis max(2 min, 2 × Intervall) nach dem letzten Erfolg, danach die Fehlermeldung. Ein einzelner Fehlversuch leert das Widget also nicht.
 - **Interne Dienste bleiben intern.** go2rtc und andere Hilfsdienste werden nicht ins LAN veröffentlicht. Was der Browser davon braucht, reicht `mirror` gezielt durch.
   - go2rtcs API hat keine Anmeldung und kann Befehle ausführen (`exec:`-Quellen). Der Server registriert deshalb nur `rtsp://`-, `rtsps://`- und `rtspx://`-Adressen (RTSPS ohne Zertifikatsprüfung, für UniFi Protect) unter einem festen Namen. Den Parameter `enableSrtp` aus UniFi-Links nimmt er vor der Übergabe heraus, gespeichert bleibt die Adresse unverändert.
   - go2rtcs eigener RTSP-Server ist in `deploy/compose.yaml` abgeschaltet.
@@ -114,7 +124,7 @@ Pi 5 · Ubuntu 26.04 Server · Host: nur Docker
 
 Nutzerentscheidung 2026-11-14: Der Spiegel besteht aus **internen Modulen**, und der Nutzer **ordnet sie frei an**. Ein Plugin-System mit Fremdcode zur Laufzeit gibt es bewusst nicht.
 
-- **Module:** Uhr (`clock`), Wetter (`weather`), Kalender-Bereiche (`calendar:<bereichs-id>`, eine Instanz je Bereich), Schichten (`calendar:<bereichs-id>` vom Typ Schichten), WLAN (`wifi`), Bring! (`bring`) und Kamera (`camera`). Ein Modul bringt mit:
+- **Module:** Uhr (`clock`), Wetter (`weather`), Kalender-Bereiche (`calendar:<bereichs-id>`, eine Instanz je Bereich), Schichten (`calendar:<bereichs-id>` vom Typ Schichten), WLAN (`wifi`), Bring! (`bring`), Kamera (`camera`) und Zuhause (`homeassistant`). Ein Modul bringt mit:
   - einen Einstellungsabschnitt in `settings.json`;
   - eigene, typisierte Endpunkte im Vertrag: Einstellungen (geschützt) und Dashboard-Daten (öffentlich, ohne Geheimnisse);
   - ein Go-Paket unter `internal/<modul>`;
@@ -131,10 +141,10 @@ Nutzerentscheidung 2026-11-14: Der Spiegel besteht aus **internen Modulen**, und
   - `middle` (volle Breite darunter);
   - `bottomLeft` und `bottomRight` (am unteren Rand verankert).
 
-  Jede Region ist eine geordnete Liste von Modulschlüsseln. Jeder Schlüssel darf höchstens einmal vorkommen. Was in keiner Region steht, ist ausgeschaltet. Die Vorgabe entspricht SmartMirror2:
+  Jede Region ist eine geordnete Liste von Modulschlüsseln. Jeder Schlüssel darf höchstens einmal vorkommen. Was in keiner Region steht, ist ausgeschaltet. Die Vorgabe folgt SmartMirror2, ergänzt um Zuhause. Sie gilt nur, solange keine Anordnung gespeichert ist:
   - `topLeft`: Uhr, dann die Kalender-Bereiche;
   - `topRight`: Wetter, Kamera;
-  - `bottomLeft`: Bring!;
+  - `bottomLeft`: Zuhause, dann Bring!;
   - `bottomRight`: WLAN.
 - **Dashboard:** Es lädt die Anordnung öffentlich (`GET /api/v1/dashboard/layout`) und zeigt je Region die Widgets in Reihenfolge. Ein unbekannter Schlüssel wird übersprungen. Jedes Widget lädt seine Daten selbst und zeigt Fehler an Ort und Stelle.
 - **Admin:** Eine Seite „Anordnung“ stellt die Regionen als Spiegel-Skizze dar. Sie fügt Module hinzu und entfernt sie, verschiebt sie zwischen Regionen und ändert die Reihenfolge, per Knöpfen (bedienbar am Handy und per Tastatur; Ziehen kann später dazukommen). Gespeichert wird über die Leiste „Ungespeicherte Änderungen“.
