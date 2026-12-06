@@ -7,7 +7,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages generiert –
 **nicht von Hand bearbeiten**.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-06
 
 ### Added
 
@@ -23,6 +23,7 @@ automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages gener
 - Temperaturdiagramm in den Projektregeln
 - Kamera-Wächter und go2rtc-Abgleich in den Projektregeln
 - Home Assistant und Projektstand „im Einsatz“ dokumentieren
+- Version 1.0.0 als Freigabe für den Ersatz von SmartMirror2 festhalten
 
 ### Fixed
 
