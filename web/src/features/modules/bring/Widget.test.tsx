@@ -4,7 +4,7 @@ import { json, mockApi, problem } from '../../../test/mockApi.ts'
 import { layoutOf } from '../../../test/dashboardFixtures.ts'
 import { renderWithProviders } from '../../../test/renderWithProviders.tsx'
 
-type Item = { name: string; specification?: string; iconUrl: string }
+type Item = { name: string; specification?: string; iconUrl: string; letterIconUrl?: string }
 
 const item = (name: string, extra: Partial<Item> = {}): Item => ({ name, iconUrl: `https://web.getbring.com/assets/images/items/${name.toLowerCase()}.png`, ...extra })
 const names = (n: number) => Array.from({ length: n }, (_, i) => item(`Artikel${i + 1}`))
@@ -71,6 +71,50 @@ describe('bring widget', () => {
     fireEvent.error(img)
     await waitFor(() => expect(container.querySelector('img')).toBeNull())
     expect(container.querySelector('.mirror-bring__fallback')).toHaveTextContent('Ä')
+  })
+
+  const letterUrl = (l: string) => `https://web.getbring.com/assets/images/items/${l}.png`
+  const imgOf = (container: HTMLElement) =>
+    waitFor(() => {
+      const el = container.querySelector('img')
+      expect(el).not.toBeNull()
+      return el as HTMLImageElement
+    })
+
+  it('shows Bring!\'s letter picture when the item has no picture of its own', async () => {
+    setup(state([{ name: 'Kakskjdks', iconUrl: '', letterIconUrl: letterUrl('k') }]))
+    const { container } = renderWithProviders('/')
+    const img = await imgOf(container)
+    expect(img).toHaveAttribute('src', letterUrl('k'))
+    expect(img).toHaveClass('mirror-bring__icon')
+    expect(container.querySelector('.mirror-bring__fallback')).toBeNull()
+  })
+
+  it('goes from the item picture to the letter picture to the plain character as pictures fail', async () => {
+    setup(state([{ name: 'Kakskjdks', iconUrl: 'https://example.test/own.png', letterIconUrl: letterUrl('k') }]))
+    const { container } = renderWithProviders('/')
+    const first = await imgOf(container)
+    expect(first).toHaveAttribute('src', 'https://example.test/own.png')
+    fireEvent.error(first)
+    await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', letterUrl('k')))
+    fireEvent.error(container.querySelector('img') as HTMLImageElement)
+    await waitFor(() => expect(container.querySelector('img')).toBeNull())
+    expect(container.querySelector('.mirror-bring__fallback')).toHaveTextContent('K')
+  })
+
+  it('shows the plain character right away without a letter picture', async () => {
+    setup(state([{ name: 'Kakskjdks', iconUrl: '' }]))
+    const { container } = renderWithProviders('/')
+    await screen.findByText('Kakskjdks')
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('.mirror-bring__fallback')).toHaveTextContent('K')
+  })
+
+  it('keeps an emoji-only name as the emoji', async () => {
+    setup(state([{ name: '🥛', iconUrl: '' }]))
+    const { container } = renderWithProviders('/')
+    await waitFor(() => expect(container.querySelector('.mirror-bring__emoji')).toHaveTextContent('🥛'))
+    expect(container.querySelector('img')).toBeNull()
   })
 
   it('shows an emoji-only name as the emoji, also without a picture address', async () => {

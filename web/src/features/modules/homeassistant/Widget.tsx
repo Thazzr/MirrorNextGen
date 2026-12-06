@@ -11,38 +11,41 @@ import './homeassistant.css'
 const NBSP = ' '
 const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
 const roomTemperature = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const targetTemperature = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
 
-type Row = { key: string; icon: string; text: string; className?: string }
+type Row = { key: string; icon: string; name?: string; value?: string; text?: string; className?: string }
 
-function dishwasherText(d: NonNullable<DashboardHomeAssistant['dishwasher']>): string {
-  if (d.state === 'done') return 'Geschirrspüler fertig'
-  let text = d.endsAt ? `Geschirrspüler fertig um ${clock.format(new Date(d.endsAt))}` : 'Geschirrspüler läuft'
+function dishwasherValue(d: NonNullable<DashboardHomeAssistant['dishwasher']>): string {
+  if (d.state === 'done') return 'fertig'
+  let text = d.endsAt ? `fertig um ${clock.format(new Date(d.endsAt))}` : 'läuft'
   if (d.progress !== undefined) text += ` · ${Math.round(d.progress)}${NBSP}%`
   return text
 }
 
-function ovenText(o: NonNullable<DashboardHomeAssistant['oven']>): string {
-  if (o.state === 'hot') return 'Backofen noch heiß'
-  return o.temperature !== undefined ? `Backofen ${Math.round(o.temperature)}${NBSP}°C` : 'Backofen an'
+function ovenValue(o: NonNullable<DashboardHomeAssistant['oven']>): string {
+  if (o.state === 'hot') return 'noch heiß'
+  return o.temperature !== undefined ? `${Math.round(o.temperature)}${NBSP}°C` : 'an'
 }
 
 /** The lines above the rooms, in the fixed order: notices, kitchen, doorbell, hot water. */
 function rowsOf(data: DashboardHomeAssistant): Row[] {
+  // Notices have no value: their text spans name and value.
   const rows: Row[] = data.hints.map((hint, index) => ({
     key: `hint-${index}`,
     icon: hintIcon(hint.type),
     text: hint.text,
     className: `mirror-home__row--level${hint.level}`,
   }))
-  if (data.dishwasher) rows.push({ key: 'dishwasher', icon: rowIcons.dishwasher, text: dishwasherText(data.dishwasher) })
-  if (data.oven) rows.push({ key: 'oven', icon: rowIcons.oven, text: ovenText(data.oven) })
-  if (data.doorbellAt) rows.push({ key: 'doorbell', icon: rowIcons.doorbell, text: `Geklingelt um ${clock.format(new Date(data.doorbellAt))}` })
+  if (data.dishwasher) rows.push({ key: 'dishwasher', icon: rowIcons.dishwasher, name: 'Geschirrspüler', value: dishwasherValue(data.dishwasher) })
+  if (data.oven) rows.push({ key: 'oven', icon: rowIcons.oven, name: 'Backofen', value: ovenValue(data.oven) })
+  if (data.doorbellAt) rows.push({ key: 'doorbell', icon: rowIcons.doorbell, name: 'Geklingelt', value: `um ${clock.format(new Date(data.doorbellAt))}` })
   if (data.hotWater?.temperature !== undefined) {
     const ready = data.hotWater.ready
     rows.push({
       key: 'hotwater',
       icon: rowIcons.hotWater,
-      text: `Warmwasser ${Math.round(data.hotWater.temperature)}${NBSP}°C${ready ? '' : ' · nicht bereit'}`,
+      name: 'Warmwasser',
+      value: `${Math.round(data.hotWater.temperature)}${NBSP}°C${ready ? '' : ' · nicht bereit'}`,
       className: ready ? undefined : 'mirror-home__row--notready',
     })
   }
@@ -55,7 +58,8 @@ function Room({ room }: { room: HomeAssistantRoom }) {
     <li className="mirror-home__room">
       <span className="mirror-home__room-name">{room.name}</span>
       <span className="mirror-home__room-temperature">
-        {room.current !== undefined ? `${roomTemperature.format(room.current)}°` : '–'}
+        <strong>{room.current !== undefined ? `${roomTemperature.format(room.current)}°` : '–'}</strong>
+        {room.target !== undefined && <small>{`/ ${targetTemperature.format(room.target)}°`}</small>}
         {status && (
           <i
             className={`bi bi-${status.icon} mirror-home__room-status mirror-home__room-status--${room.status}`}
@@ -69,6 +73,10 @@ function Room({ room }: { room: HomeAssistantRoom }) {
   )
 }
 
+function Title() {
+  return <h2 className="mirror-home__title">Zuhause</h2>
+}
+
 export function HomeAssistantWidget() {
   const query = useQuery({
     queryKey: dashboardHomeAssistantQueryKey,
@@ -80,6 +88,7 @@ export function HomeAssistantWidget() {
     // Still loading shows nothing; a failed request says so where the module would be.
     return query.isError ? (
       <aside className="mirror-home" aria-label="Zuhause">
+        <Title />
         <div className="mirror-error">Die Daten von Home Assistant konnten nicht geladen werden.</div>
       </aside>
     ) : null
@@ -88,15 +97,19 @@ export function HomeAssistantWidget() {
   if (data.error) {
     return (
       <aside className="mirror-home" aria-label="Zuhause">
+        <Title />
         <div className="mirror-error">{data.error}</div>
       </aside>
     )
   }
   if (!data.updatedAt) return null
   const rows = rowsOf(data)
+  // Even columns: four rooms as 2 x 2, otherwise three across.
+  const columns = data.rooms.length === 4 ? 2 : 3
   if (rows.length === 0 && data.rooms.length === 0) return null
   return (
     <aside className="mirror-home" aria-label="Zuhause">
+      <Title />
       {rows.length > 0 && (
         <ul className="mirror-home__rows">
           {rows.map((row) => (
@@ -104,13 +117,24 @@ export function HomeAssistantWidget() {
               <span className="mirror-home__symbol">
                 <i className={`bi bi-${row.icon}`} aria-hidden="true" />
               </span>
-              <span className="mirror-home__text">{row.text}</span>
+              {row.text !== undefined ? (
+                <span className="mirror-home__text mirror-home__text--wide">{row.text}</span>
+              ) : (
+                <>
+                  <span className="mirror-home__name">{row.name}</span>
+                  <span className="mirror-home__value">{row.value}</span>
+                </>
+              )}
             </li>
           ))}
         </ul>
       )}
       {data.rooms.length > 0 && (
-        <ul className="mirror-home__rooms">
+        <ul
+          className="mirror-home__rooms"
+          data-columns={columns}
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        >
           {data.rooms.map((room, index) => (
             <Room key={`${room.name}-${index}`} room={room} />
           ))}

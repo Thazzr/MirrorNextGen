@@ -9,6 +9,8 @@ const hintIcons: Record<string, string> = {
   toner: 'printer',
   batterie: 'battery',
   backup: 'hdd',
+  ignaz: 'robot',
+  boiler: 'fire',
 }
 
 export const neutralHintIcon = 'info-circle'

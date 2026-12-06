@@ -151,7 +151,7 @@ func (l Layout) Equal(o Layout) bool {
 func DefaultLayout() Layout {
 	return Layout{
 		TopLeft:     []string{"clock"},
-		TopRight:    []string{"weather", "camera"},
+		TopRight:    []string{"weather", "camera", "music"},
 		Middle:      []string{},
 		BottomLeft:  []string{"homeassistant", "bring"},
 		BottomRight: []string{"wifi"},
@@ -170,6 +170,7 @@ type Settings struct {
 	Calendar      CalendarSettings      `json:"calendar"`
 	Camera        CameraSettings        `json:"camera"`
 	HomeAssistant HomeAssistantSettings `json:"homeassistant"`
+	Music         MusicSettings         `json:"music"`
 	Layout        Layout                `json:"layout"`
 }
 
@@ -193,7 +194,7 @@ func (s Settings) ModuleAvailable(key string) bool {
 // Equal reports whether both settings hold the same content.
 func (s Settings) Equal(o Settings) bool {
 	return s.SchemaVersion == o.SchemaVersion && s.Display == o.Display &&
-		s.Weather == o.Weather && s.Wifi == o.Wifi && s.Bring == o.Bring && s.Calendar.equal(o.Calendar) && s.Camera == o.Camera && s.HomeAssistant == o.HomeAssistant && s.Layout.Equal(o.Layout)
+		s.Weather == o.Weather && s.Wifi == o.Wifi && s.Bring == o.Bring && s.Calendar.equal(o.Calendar) && s.Camera == o.Camera && s.HomeAssistant == o.HomeAssistant && s.Music == o.Music && s.Layout.Equal(o.Layout)
 }
 
 // clone deep-copies the parts of s that are slices.
@@ -243,6 +244,7 @@ func Defaults() Settings {
 		Calendar:      defaultCalendar(),
 		Camera:        defaultCamera(),
 		HomeAssistant: defaultHomeAssistant(),
+		Music:         defaultMusic(),
 		Layout:        DefaultLayout(),
 	}
 }
@@ -310,6 +312,7 @@ func (s Settings) validate(iconExists func(string) bool) map[string]string {
 	s.Calendar.validate(errs, iconExists)
 	s.Camera.validate(errs)
 	s.HomeAssistant.validate(errs)
+	s.Music.validate(errs)
 	s.validateLayout(errs)
 	if len(errs) == 0 {
 		return nil

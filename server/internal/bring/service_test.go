@@ -116,10 +116,10 @@ func TestServiceBuildsDashboardItems(t *testing.T) {
 		t.Fatalf("result = %+v", res)
 	}
 	want := []DashboardItem{
-		{"Milch", "2 Liter", "https://web.getbring.com/assets/images/items/vollmilch.png"}, // user's picture choice
-		{"Äpfel", "", "https://web.getbring.com/assets/images/items/aepfel.png"},
-		{"🥛", "", ""},
-		{"Brot", "", "https://web.getbring.com/assets/images/items/brot.png"},
+		{"Milch", "2 Liter", "https://web.getbring.com/assets/images/items/vollmilch.png", "https://web.getbring.com/assets/images/items/m.png"}, // user's picture choice
+		{"Äpfel", "", "https://web.getbring.com/assets/images/items/aepfel.png", "https://web.getbring.com/assets/images/items/a.png"},
+		{"🥛", "", "", ""},
+		{"Brot", "", "https://web.getbring.com/assets/images/items/brot.png", "https://web.getbring.com/assets/images/items/b.png"},
 	}
 	if len(res.Data.Items) != len(want) {
 		t.Fatalf("items = %+v", res.Data.Items)

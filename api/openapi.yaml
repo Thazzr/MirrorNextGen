@@ -636,6 +636,115 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardHomeAssistant"
+  /api/v1/settings/music:
+    get:
+      operationId: getMusicSettings
+      summary: Music settings
+      description: Returns the settings of the music module (maximum height of the module and when paused playback disappears).
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The stored music settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: updateMusicSettings
+      summary: Change the music settings
+      description: >-
+        Validates and stores the music settings. Invalid values answer 400 with `errors` keyed by
+        field name (`maxHeight`, `pausedHideMinutes`); nothing is stored then.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicSettings"
+      responses:
+        "200":
+          description: The stored music settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/dashboard/music:
+    get:
+      operationId: getDashboardMusic
+      summary: Music data for the dashboard
+      description: >-
+        Returns what currently plays (or is paused), as reported by Home Assistant. Public,
+        because the dashboard reads it without a session. It carries neither the address, the
+        token nor Home Assistant's picture path (pictures come from the cover endpoint by an
+        opaque `coverId`). Failures are reported in the body (`error`), not as an HTTP error, so
+        the other dashboard areas stay visible. While Home Assistant is not set up the list is
+        empty without an error.
+      responses:
+        "200":
+          description: The music state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardMusic"
+  /api/v1/dashboard/music/cover/{coverId}:
+    get:
+      operationId: getMusicCover
+      summary: Cover picture of a playback
+      description: >-
+        Public, because the dashboard loads pictures without a session. The server fetches the
+        picture from Home Assistant with its token and keeps it for as long as the playback is
+        shown (at most four pictures). Answers 404 for an unknown id and whenever the picture
+        cannot be delivered (no image, too large, unreachable). Served with a restrictive
+        Content-Security-Policy and `nosniff`.
+      parameters:
+        - name: coverId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The picture.
+          headers:
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+            image/gif:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/settings/camera:
     get:
       operationId: getCameraSettings
@@ -1270,7 +1379,7 @@ components:
     KioskState:
       type: object
       description: Target state of the screen as the kiosk agent applies it.
-      required: [rotation, output, testPattern, powerOn]
+      required: [rotation, output, testPattern, powerOn, settingsRevision]
       properties:
         rotation:
           type: integer
@@ -1288,6 +1397,11 @@ components:
             False while the night schedule, the test switch-off or the absence of everybody
             (Home Assistant, if the setting asks for it) wants the monitor off.
             Agents and dashboards that predate this field treat a missing value as true.
+        settingsRevision:
+          type: string
+          description: >-
+            Opaque value that changes when stored settings change and on every server start.
+            The dashboard reloads its data when it changes; older agents ignore the field.
     WeatherSettings:
       type: object
       description: Weather settings as the admin UI reads them; the API key is never included.
@@ -1451,6 +1565,9 @@ components:
         iconUrl:
           type: string
           description: Address of Bring!'s picture for the item; empty when none can be derived.
+        letterIconUrl:
+          type: string
+          description: Address of Bring!'s letter picture for the first letter of the name; absent when the name yields no letter a-z.
     HomeAssistantSettings:
       type: object
       description: Home Assistant settings as the admin UI reads them; the token is never included.
@@ -1545,6 +1662,87 @@ components:
             $ref: "#/components/schemas/HomeAssistantRoom"
         hotWater:
           $ref: "#/components/schemas/HomeAssistantHotWater"
+    MusicSettings:
+      type: object
+      description: Settings of the music module.
+      required: [maxHeight, pausedHideMinutes]
+      properties:
+        maxHeight:
+          type: integer
+          minimum: 320
+          maximum: 2560
+          description: >-
+            Highest height of the module in CSS pixels; it fills the width of its region and is as
+            high as wide, at most this high.
+        pausedHideMinutes:
+          type: integer
+          minimum: 0
+          maximum: 240
+          description: Minutes after which paused playback disappears; 0 hides paused playback at once.
+    DashboardMusic:
+      type: object
+      description: Music state for the dashboard.
+      required: [maxHeight, refreshSeconds, items]
+      properties:
+        maxHeight:
+          type: integer
+          description: Highest height of the module in CSS pixels (see the settings).
+        refreshSeconds:
+          type: integer
+          description: Interval of the Home Assistant polling; the widget reloads at this pace.
+        items:
+          type: array
+          description: At most four playbacks, playing first as Home Assistant sorted them; may be empty.
+          items:
+            $ref: "#/components/schemas/MusicItem"
+        error:
+          type: string
+          description: German message when no current data is available.
+    MusicItem:
+      type: object
+      description: One playback; a group of rooms playing the same is one item.
+      required: [rooms, title, state, kind, hasCover]
+      properties:
+        rooms:
+          type: array
+          items:
+            type: string
+        title:
+          type: string
+          description: May be empty.
+        artist:
+          type: string
+        album:
+          type: string
+        source:
+          type: string
+        state:
+          type: string
+          enum: [playing, paused]
+        kind:
+          type: string
+          enum: [track, live]
+          description: A live stream (radio) has no duration or position.
+        since:
+          type: string
+          format: date-time
+          description: Since when the playback is in this state (earliest of a group).
+        duration:
+          type: number
+          format: double
+          description: Length of the track in seconds.
+        position:
+          type: number
+          format: double
+          description: Position in seconds, valid at `positionAt`.
+        positionAt:
+          type: string
+          format: date-time
+        hasCover:
+          type: boolean
+        coverId:
+          type: string
+          description: Opaque id for the cover endpoint; only with `hasCover`.
     HomeAssistantHint:
       type: object
       description: A notice from Home Assistant.

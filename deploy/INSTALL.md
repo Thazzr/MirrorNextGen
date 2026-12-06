@@ -127,6 +127,10 @@ Der Spiegel liest einen einzigen Sensor aus Home Assistant (Vorgabe `sensor.spie
    - Änderst du später die Adresse, gib das Token erneut ein.
 4. **Anordnung:** Das Modul **Zuhause** steht in der Standardanordnung unten links über Bring!. Auf einer bestehenden Installation fügst du es unter Admin → Anordnung hinzu.
 5. **Bildschirm bei Abwesenheit:** Der Schalter **Bildschirm aus, wenn niemand zuhause** schaltet den Monitor aus, solange der Sensor `anwesend: false` meldet. Ist Home Assistant nicht erreichbar oder liefert Unbrauchbares, bleibt der Monitor an. Test-Aus und Nachtruhe haben Vorrang.
+6. **Musik (Modul „Musik“):** Liefert der Sensor das Attribut `musik` (Liste der laufenden Wiedergaben, Datenvertrag Version 1), zeigt der Spiegel bis zu vier davon mit Cover, Räumen und Zeitleiste; Radio erscheint als „LIVE“.
+   - Die Cover holt der Spiegel selbst über `/api/media_player_proxy/…` von Home Assistant, mit demselben Token. Der Browser bekommt weder Adresse noch Token.
+   - Admin → **Musik**: Höchsthöhe (Vorgabe 720 px; das Modul füllt die Breite seiner Region und ist quadratisch) und wie lange Pausiertes stehen bleibt (Vorgabe 15 Minuten, 0 = gar nicht).
+   - Das Modul steht in der Standardanordnung oben rechts unter der Kamera. Auf einer bestehenden Installation fügst du es unter Admin → Anordnung hinzu. Läuft nichts, nimmt es keinen Platz ein.
 
 Läuft die Abfrage nicht: Admin → Logbuch zeigt Wechsel zwischen „home assistant reachable“ und „home assistant not reachable“ mit der Fehlerart (`unreachable`, `unauthorized`, `not_found`, `invalid`).
 
@@ -144,6 +148,9 @@ Läuft die Abfrage nicht: Admin → Logbuch zeigt Wechsel zwischen „home assis
   - [ ] Das Modul **Zuhause** zeigt echte Daten.
   - [ ] Mit **Bildschirm aus, wenn niemand zuhause** und `anwesend: false` in Home Assistant geht der Monitor binnen etwa einer Minute aus, und das Logbuch zeigt „home assistant: nobody home“. Wieder anwesend: Der Monitor geht an.
   - [ ] Mit falscher Adresse bleibt der Monitor an, und das Modul zeigt die Fehlermeldung.
+  - [ ] Musik: Eine laufende Wiedergabe erscheint mit Cover; die Zeit läuft im Sekundentakt; pausiert wird sie abgedunkelt und verschwindet nach der eingestellten Zeit; ein Radiosender zeigt „LIVE seit …“.
+- [ ] Eine Änderung unter Admin (z. B. ein Modul in der Anordnung verschieben) erscheint am Spiegel nach etwa 5 Sekunden.
+- [ ] Bring!: Ein eigener Artikel ohne Bring!-Bild zeigt Bring!s Buchstabenbild. Erscheint nur der Buchstabe als Text, stimmt die angenommene Bildadresse nicht (bitte melden).
 
 Notiere Abweichungen, besonders den Namen des Ausgangs (z. B. `HDMI-A-1`) und welche Drehung zur Aufstellung deines Monitors passt.
 

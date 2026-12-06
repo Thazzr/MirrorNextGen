@@ -18,8 +18,16 @@ const (
 
 func defaultLayout() Layout {
 	return Layout{
-		TopLeft: []string{"clock"}, TopRight: []string{"weather", "camera"}, Middle: []string{},
+		TopLeft: []string{"clock"}, TopRight: []string{"weather", "camera", "music"}, Middle: []string{},
 		BottomLeft: []string{"homeassistant", "bring"}, BottomRight: []string{"wifi"},
+	}
+}
+
+func TestDashboardLayoutDefaultHasMusicUnderCamera(t *testing.T) {
+	e := newTestEnv(t)
+	got := decode[Layout](t, e.do(http.MethodGet, dashboardLayoutPath, nil, opts{}))
+	if !reflect.DeepEqual(got.TopRight, []string{"weather", "camera", "music"}) {
+		t.Errorf("topRight = %v", got.TopRight)
 	}
 }
 
@@ -107,7 +115,7 @@ func TestListModules(t *testing.T) {
 	e := newTestEnv(t)
 	c := e.setup(t)
 	got := decode[[]ModuleInfo](t, e.do(http.MethodGet, modulesPath, nil, opts{cookie: c.cookie}))
-	want := []ModuleInfo{{Key: "clock", Name: "Uhr"}, {Key: "weather", Name: "Wetter"}, {Key: "camera", Name: "Kamera"}, {Key: "wifi", Name: "WLAN-QR-Code"}, {Key: "bring", Name: "Bring!-Einkaufsliste"}, {Key: "homeassistant", Name: "Zuhause"}}
+	want := []ModuleInfo{{Key: "clock", Name: "Uhr"}, {Key: "weather", Name: "Wetter"}, {Key: "camera", Name: "Kamera"}, {Key: "wifi", Name: "WLAN-QR-Code"}, {Key: "bring", Name: "Bring!-Einkaufsliste"}, {Key: "homeassistant", Name: "Zuhause"}, {Key: "music", Name: "Musik"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("modules = %+v", got)
 	}

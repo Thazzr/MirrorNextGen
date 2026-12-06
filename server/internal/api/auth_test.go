@@ -105,7 +105,7 @@ func newTestEnvWithSettingsDir(t *testing.T, settingsDir string, mod ...func(*De
 	feed := newFakeFeed(t)
 	logs := &syncBuffer{}
 	bringSvc, fb := newTestBring(t, settingsStore, clock.now, logs)
-	haSvc, fha := newTestHomeAssistant(t, settingsStore, clock.now)
+	haSvc, fha := newTestHomeAssistant(t, settingsStore, clock.now, logs)
 	dataDir := t.TempDir()
 	iconStore, err := icons.Load(dataDir)
 	if err != nil {

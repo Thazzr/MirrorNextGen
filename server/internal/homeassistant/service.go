@@ -204,3 +204,13 @@ func (s *Service) logSuccess(cfg Config, st State) {
 	}
 	s.log.Info(msg, "displayOffWhenAway", cfg.DisplayOffWhenAway)
 }
+
+// Cover fetches a picture with the current settings. The token stays in this
+// package: callers only see the picture.
+func (s *Service) Cover(ctx context.Context, path string) (CoverImage, error) {
+	cfg := s.config()
+	if !cfg.Configured() {
+		return CoverImage{}, ErrCoverNotConfig
+	}
+	return s.client.Cover(ctx, cfg, path)
+}

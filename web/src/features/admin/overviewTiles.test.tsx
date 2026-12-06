@@ -30,6 +30,7 @@ function arrange(over: Record<string, Handler> = {}) {
     'GET /api/v1/dashboard/bring': () => json({ configured: true, stale: false, items: [{ name: 'Milch', iconUrl: '' }, { name: 'Brot', iconUrl: '' }] }),
     'GET /api/v1/settings/camera': () => json({ ...cameraSettings, enabled: true, hasStreamUrl: true, streamUrlHint: 'rtsp://192.168.1.20' }),
     'GET /api/v1/settings/calendar': () => json({ refreshMinutes: 15, calendars: [cal('a', 'Familie'), cal('b', 'Arbeit')], sections: [section('s1')], rules: [] }),
+    'GET /api/v1/settings/music': () => json({ maxHeight: 720, pausedHideMinutes: 15 }),
     'GET /api/v1/icons': () => json([{ id: 'i1', name: 'Logo', contentType: 'image/png', size: 10 }]),
     ...over,
   })
@@ -55,6 +56,7 @@ describe('overview tiles of the module registry', () => {
       '/admin/icons',
       '/admin/bring',
       '/admin/homeassistant',
+      '/admin/music',
       '/admin/logbook',
       '/admin/system',
       '/admin/account',

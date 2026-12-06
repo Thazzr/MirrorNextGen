@@ -2,6 +2,8 @@ package settings
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +29,20 @@ type Store struct {
 	now  func() time.Time
 	// iconExists checks uploaded icon ids on update; nil skips the check.
 	iconExists func(id string) bool
+	// epoch is random per load and rev counts stored changes; together they
+	// form Revision. The random part keeps a dashboard that outlives a server
+	// restart from seeing the same value by chance.
+	epoch string
+	rev   int
+}
+
+// Revision returns an opaque value that changes whenever stored settings
+// change and differs after every start of the server. It reveals nothing
+// about the content.
+func (s *Store) Revision() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return fmt.Sprintf("%s-%d", s.epoch, s.rev)
 }
 
 // SetIconChecker sets the lookup that validates uploaded icon ids in the
@@ -50,7 +66,11 @@ func load(dir string, logger *slog.Logger, now func() time.Time) (*Store, error)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
-	s := &Store{path: filepath.Join(dir, fileName), cur: Defaults(), now: now}
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return nil, fmt.Errorf("revision epoch: %w", err)
+	}
+	s := &Store{path: filepath.Join(dir, fileName), cur: Defaults(), now: now, epoch: hex.EncodeToString(b[:])}
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return s, nil
@@ -243,6 +263,15 @@ func (s *Store) UpdateHomeAssistant(u HomeAssistantUpdate) (HomeAssistantSetting
 	return cur.HomeAssistant, errs, err
 }
 
+// UpdateMusic stores the music section after validating it.
+func (s *Store) UpdateMusic(m MusicSettings) (MusicSettings, map[string]string, error) {
+	cur, errs, err := s.update("music", func(next *Settings) map[string]string {
+		next.Music = m
+		return nil
+	})
+	return cur.Music, errs, err
+}
+
 // update applies mutate to a copy of the settings, validates it and writes
 // it. It returns the state after the call (unchanged on field errors or I/O
 // failure) and field errors with the section prefix removed.
@@ -271,6 +300,9 @@ func (s *Store) update(section string, mutate func(next *Settings) map[string]st
 	}
 	if err := fsutil.WriteFileAtomic(s.path, append(data, '\n'), 0o600); err != nil {
 		return s.cur, nil, fmt.Errorf("write %s: %w", s.path, err)
+	}
+	if !next.Equal(s.cur) {
+		s.rev++
 	}
 	s.cur = next
 	return next, nil, nil

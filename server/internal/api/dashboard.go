@@ -101,7 +101,7 @@ func (s *Server) GetDashboardBring(ctx context.Context, _ GetDashboardBringReque
 	out := GetDashboardBring200JSONResponse{Configured: res.Configured, Stale: res.Stale, Error: optional(res.Error), Items: []BringItem{}}
 	if res.Data != nil {
 		for _, it := range res.Data.Items {
-			out.Items = append(out.Items, BringItem{Name: it.Name, Specification: optional(it.Specification), IconUrl: it.IconURL})
+			out.Items = append(out.Items, BringItem{Name: it.Name, Specification: optional(it.Specification), IconUrl: it.IconURL, LetterIconUrl: optional(it.LetterIconURL)})
 		}
 	}
 	return out, nil

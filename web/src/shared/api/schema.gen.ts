@@ -508,6 +508,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/music": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Music settings
+         * @description Returns the settings of the music module (maximum height of the module and when paused playback disappears).
+         */
+        get: operations["getMusicSettings"];
+        /**
+         * Change the music settings
+         * @description Validates and stores the music settings. Invalid values answer 400 with `errors` keyed by field name (`maxHeight`, `pausedHideMinutes`); nothing is stored then.
+         */
+        put: operations["updateMusicSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/music": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Music data for the dashboard
+         * @description Returns what currently plays (or is paused), as reported by Home Assistant. Public, because the dashboard reads it without a session. It carries neither the address, the token nor Home Assistant's picture path (pictures come from the cover endpoint by an opaque `coverId`). Failures are reported in the body (`error`), not as an HTTP error, so the other dashboard areas stay visible. While Home Assistant is not set up the list is empty without an error.
+         */
+        get: operations["getDashboardMusic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/music/cover/{coverId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cover picture of a playback
+         * @description Public, because the dashboard loads pictures without a session. The server fetches the picture from Home Assistant with its token and keeps it for as long as the playback is shown (at most four pictures). Answers 404 for an unknown id and whenever the picture cannot be delivered (no image, too large, unreachable). Served with a restrictive Content-Security-Policy and `nosniff`.
+         */
+        get: operations["getMusicCover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/camera": {
         parameters: {
             query?: never;
@@ -887,6 +951,8 @@ export interface components {
             testPattern: boolean;
             /** @description False while the night schedule, the test switch-off or the absence of everybody (Home Assistant, if the setting asks for it) wants the monitor off. Agents and dashboards that predate this field treat a missing value as true. */
             powerOn: boolean;
+            /** @description Opaque value that changes when stored settings change and on every server start. The dashboard reloads its data when it changes; older agents ignore the field. */
+            settingsRevision: string;
         };
         /** @description Weather settings as the admin UI reads them; the API key is never included. */
         WeatherSettings: {
@@ -978,6 +1044,8 @@ export interface components {
             specification?: string;
             /** @description Address of Bring!'s picture for the item; empty when none can be derived. */
             iconUrl: string;
+            /** @description Address of Bring!'s letter picture for the first letter of the name; absent when the name yields no letter a-z. */
+            letterIconUrl?: string;
         };
         /** @description Home Assistant settings as the admin UI reads them; the token is never included. */
         HomeAssistantSettings: {
@@ -1037,6 +1105,60 @@ export interface components {
             doorbellAt?: string;
             rooms: components["schemas"]["HomeAssistantRoom"][];
             hotWater?: components["schemas"]["HomeAssistantHotWater"];
+        };
+        /** @description Settings of the music module. */
+        MusicSettings: {
+            /** @description Highest height of the module in CSS pixels; it fills the width of its region and is as high as wide, at most this high. */
+            maxHeight: number;
+            /** @description Minutes after which paused playback disappears; 0 hides paused playback at once. */
+            pausedHideMinutes: number;
+        };
+        /** @description Music state for the dashboard. */
+        DashboardMusic: {
+            /** @description Highest height of the module in CSS pixels (see the settings). */
+            maxHeight: number;
+            /** @description Interval of the Home Assistant polling; the widget reloads at this pace. */
+            refreshSeconds: number;
+            /** @description At most four playbacks, playing first as Home Assistant sorted them; may be empty. */
+            items: components["schemas"]["MusicItem"][];
+            /** @description German message when no current data is available. */
+            error?: string;
+        };
+        /** @description One playback; a group of rooms playing the same is one item. */
+        MusicItem: {
+            rooms: string[];
+            /** @description May be empty. */
+            title: string;
+            artist?: string;
+            album?: string;
+            source?: string;
+            /** @enum {string} */
+            state: "playing" | "paused";
+            /**
+             * @description A live stream (radio) has no duration or position.
+             * @enum {string}
+             */
+            kind: "track" | "live";
+            /**
+             * Format: date-time
+             * @description Since when the playback is in this state (earliest of a group).
+             */
+            since?: string;
+            /**
+             * Format: double
+             * @description Length of the track in seconds.
+             */
+            duration?: number;
+            /**
+             * Format: double
+             * @description Position in seconds, valid at `positionAt`.
+             */
+            position?: number;
+            /** Format: date-time */
+            positionAt?: string;
+            hasCover: boolean;
+            /** @description Opaque id for the cover endpoint; only with `hasCover`. */
+            coverId?: string;
         };
         /** @description A notice from Home Assistant. */
         HomeAssistantHint: {
@@ -2201,6 +2323,103 @@ export interface operations {
                     "application/json": components["schemas"]["DashboardHomeAssistant"];
                 };
             };
+        };
+    };
+    getMusicSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored music settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateMusicSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicSettings"];
+            };
+        };
+        responses: {
+            /** @description The stored music settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardMusic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The music state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardMusic"];
+                };
+            };
+        };
+    };
+    getMusicCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                    "image/gif": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     getCameraSettings: {

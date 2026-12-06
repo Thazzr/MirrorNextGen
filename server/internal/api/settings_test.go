@@ -72,11 +72,46 @@ func TestKioskStateIsPublicWithDefaults(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	if got := decode[KioskState](t, rec); got != (KioskState{PowerOn: true}) {
+	got := decode[KioskState](t, rec)
+	if got.SettingsRevision == "" {
+		t.Error("settingsRevision missing")
+	}
+	got.SettingsRevision = ""
+	if got != (KioskState{PowerOn: true}) {
 		t.Errorf("defaults = %+v", got)
 	}
 	if !strings.Contains(rec.Body.String(), `"rotation":0`) || !strings.Contains(rec.Body.String(), `"powerOn":true`) {
 		t.Errorf("body %s must carry all fields", rec.Body)
+	}
+}
+
+func TestKioskStateRevisionFollowsStoredChanges(t *testing.T) {
+	e := newTestEnv(t)
+	c := e.setup(t)
+	o := opts{cookie: c.cookie, csrf: c.csrf}
+	revision := func() string {
+		rec := e.do(http.MethodGet, kioskPath, nil, opts{})
+		if !strings.Contains(rec.Body.String(), `"settingsRevision":"`) {
+			t.Fatalf("body %s lacks settingsRevision", rec.Body)
+		}
+		return decode[KioskState](t, rec).SettingsRevision
+	}
+	first := revision()
+	if revision() != first {
+		t.Fatal("revision changes without a write")
+	}
+
+	bad := DisplaySettings{Rotation: 45, Schedule: nightly}
+	wantProblem(t, e.do(http.MethodPut, displayPath, bad, o), http.StatusBadRequest, "")
+	if revision() != first {
+		t.Error("a PUT with field errors changed the revision")
+	}
+
+	if rec := e.do(http.MethodPut, displayPath, DisplaySettings{Rotation: 90, Schedule: nightly}, o); rec.Code != http.StatusOK {
+		t.Fatalf("PUT status %d: %s", rec.Code, rec.Body)
+	}
+	if revision() == first {
+		t.Error("a successful PUT left the revision unchanged")
 	}
 }
 

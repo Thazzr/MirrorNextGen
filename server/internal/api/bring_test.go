@@ -203,8 +203,8 @@ func TestDashboardBringIsPublicAndDeliversDeduplicatedItems(t *testing.T) {
 		t.Fatalf("state = %+v", got)
 	}
 	want := []BringItem{
-		{Name: "Milch", Specification: ptr("2 Liter"), IconUrl: "https://web.getbring.com/assets/images/items/milch.png"},
-		{Name: "Äpfel", IconUrl: "https://web.getbring.com/assets/images/items/aepfel.png"},
+		{Name: "Milch", Specification: ptr("2 Liter"), IconUrl: "https://web.getbring.com/assets/images/items/milch.png", LetterIconUrl: ptr("https://web.getbring.com/assets/images/items/m.png")},
+		{Name: "Äpfel", IconUrl: "https://web.getbring.com/assets/images/items/aepfel.png", LetterIconUrl: ptr("https://web.getbring.com/assets/images/items/a.png")},
 	}
 	// "milch"/"2 liter" is a duplicate; no specification means no field.
 	if !reflect.DeepEqual(got.Items, want) {
@@ -214,6 +214,24 @@ func TestDashboardBringIsPublicAndDeliversDeduplicatedItems(t *testing.T) {
 		if strings.Contains(rec.Body.String(), secret) {
 			t.Errorf("dashboard body leaks %q", secret)
 		}
+	}
+}
+
+func TestDashboardBringOmitsLetterIconWithoutLetter(t *testing.T) {
+	e := newTestEnv(t)
+	o := authed(t, e)
+	e.bring.mu.Lock()
+	e.bring.purchase = []map[string]string{{"name": "1 Liter", "specification": ""}}
+	e.bring.mu.Unlock()
+	e.do(http.MethodPut, bringPath, goodBringUpdate(), o)
+
+	rec := e.do(http.MethodGet, dashBringPath, nil, opts{})
+	got := decode[DashboardBring](t, rec)
+	if len(got.Items) != 1 || got.Items[0].LetterIconUrl != nil {
+		t.Fatalf("items = %+v, want one item without letter icon", got.Items)
+	}
+	if strings.Contains(rec.Body.String(), "letterIconUrl") {
+		t.Errorf("body has a letterIconUrl key: %s", rec.Body)
 	}
 }
 

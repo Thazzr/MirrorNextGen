@@ -1,4 +1,4 @@
-.mirror-clock { display: flex; flex-direction: column; letter-spacing: .16rem; }
+.mirror-clock { zoom: calc(var(--region-width, 648) / 648); display: flex; flex-direction: column; letter-spacing: .16rem; }
 .mirror-clock__date { color: rgba(255,255,255,.85); font-size: 2rem; letter-spacing: .32rem; text-transform: uppercase; }
 .mirror-clock__time { align-items: flex-start; display: flex; line-height: 1; }
 .mirror-clock__hour { font-size: 5.5rem; font-weight: 600; letter-spacing: .1rem; }

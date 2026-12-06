@@ -7,6 +7,24 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages generiert –
 **nicht von Hand bearbeiten**.
 
+## [Unreleased]
+
+### Added
+
+- **homeassistant**: Widget „Zuhause“ im Stil von Terminliste und Vorhersage mit Sollwert
+- **music**: Musik-Modul im Server mit Cover-Proxy
+- **dashboard**: Module skalieren mit der Breite ihrer Region
+- **bring**: Buchstabenbild von Bring! statt Textbuchstabe
+- **dashboard**: Admin-Änderungen nach wenigen Sekunden am Spiegel
+- **homeassistant**: Hinweis-Symbole für Ignaz und Boiler
+- **music**: Musik-Widget und Verwaltungsseite
+- **layout**: Musik in der Vorgabe-Anordnung
+
+### Changed
+
+- Gestaltung des Widgets „Zuhause“ in Projektregeln und README
+- Musik, Skalierung und schnelle Übernahme dokumentiert
+
 ## [1.0.0] - 2026-12-06
 
 ### Added

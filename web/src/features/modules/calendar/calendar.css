@@ -1,5 +1,5 @@
 /* Ported from SmartMirror2 (dashboard.css + weather-enhancements.css), effective values after all overrides. */
-.mirror-calendar { display: flex; flex-direction: column; max-width: 100%; min-width: 100%; }
+.mirror-calendar { zoom: calc(var(--region-width, 648) / 648); display: flex; flex-direction: column; max-width: 100%; min-width: 100%; }
 .mirror-calendar--right { text-align: right; }
 .mirror-calendar__agenda { display: flex; flex-direction: column; padding-bottom: clamp(1rem,1.5vw,1.75rem); }
 .mirror-calendar__agenda-title {

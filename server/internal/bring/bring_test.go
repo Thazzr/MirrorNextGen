@@ -61,6 +61,35 @@ func TestIconURL(t *testing.T) {
 	}
 }
 
+func TestLetterIconURL(t *testing.T) {
+	const base = "https://web.getbring.com/assets/images/items/"
+	tests := []struct {
+		name, want string
+	}{
+		{"Kakskjdks", base + "k.png"},
+		// Both ends of the range a-z, without umlauts.
+		{"apfel", base + "a.png"},
+		{"Zucker", base + "z.png"},
+		{"  milch", base + "m.png"},
+		{"Äpfel", base + "a.png"},
+		{"Öl", base + "o.png"},
+		{"Übertopf", base + "u.png"},
+		{"ß-Test", base + "s.png"},
+		// No letter a-z: no address, the widget shows the plain character.
+		{"1 Liter", ""},
+		{"🍌", ""},
+		{"", ""},
+		{"Ωmega", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := LetterIconURL(tt.name); got != tt.want {
+				t.Errorf("LetterIconURL(%q) = %q, want %q", tt.name, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestSelect(t *testing.T) {
 	in := []Item{
 		{"Milch", "2 Liter"},
