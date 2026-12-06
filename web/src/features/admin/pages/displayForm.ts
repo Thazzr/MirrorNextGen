@@ -22,6 +22,7 @@ function day(iso: string, timeZone: string): string {
 
 /** One line about the monitor, in the mirror's time zone: why it is on or off and the next switch. */
 export function statusText(status: DisplayStatus): string {
+  if (status.reason === 'absent') return 'Monitor aus · niemand zuhause'
   if (status.reason === 'test') return 'Monitor aus (Test)'
   if (status.reason === 'always' || status.nextSwitchAt === undefined) return 'Monitor an · keine Nachtruhe'
   const { timeZone } = status

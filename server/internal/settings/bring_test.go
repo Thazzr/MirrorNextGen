@@ -131,7 +131,7 @@ func TestBringSectionIsPartOfEqualAndFile(t *testing.T) {
 // A fresh install gets Bring! in the bottom left; a layout that is stored
 // stays exactly as the user left it, even without the module.
 func TestDefaultLayoutHasBringButStoredLayoutIsUntouched(t *testing.T) {
-	if got := DefaultLayout().BottomLeft; !reflect.DeepEqual(got, []string{"bring"}) {
+	if got := DefaultLayout().BottomLeft; !reflect.DeepEqual(got, []string{"homeassistant", "bring"}) {
 		t.Errorf("default bottomLeft = %v", got)
 	}
 	dir := t.TempDir()

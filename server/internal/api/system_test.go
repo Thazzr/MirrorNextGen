@@ -110,7 +110,7 @@ func TestSystemUpdateStatusAndRequest(t *testing.T) {
 	c := e.setup(t)
 
 	st := decode[UpdateStatus](t, e.do(http.MethodGet, updatePath, nil, opts{cookie: c.cookie}))
-	if !st.Available || st.Pending || st.State != Idle {
+	if !st.Available || st.Pending || st.State != UpdateStatusStateIdle {
 		t.Errorf("initial status = %+v", st)
 	}
 
@@ -143,7 +143,7 @@ func TestSystemUpdateRunningBlocksAndHostMessageIsShown(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := decode[UpdateStatus](t, e.do(http.MethodGet, updatePath, nil, opts{cookie: c.cookie}))
-	if st.State != Failed || st.Message == nil || *st.Message != "pull access denied" || st.FinishedAt == nil {
+	if st.State != UpdateStatusStateFailed || st.Message == nil || *st.Message != "pull access denied" || st.FinishedAt == nil {
 		t.Errorf("status = %+v", st)
 	}
 }
@@ -152,7 +152,7 @@ func TestSystemUpdateUnavailable(t *testing.T) {
 	e := newTestEnvWithSettingsDir(t, t.TempDir(), func(d *Deps) { d.Update = update.New("") })
 	c := e.setup(t)
 	st := decode[UpdateStatus](t, e.do(http.MethodGet, updatePath, nil, opts{cookie: c.cookie}))
-	if st.Available || st.Pending || st.State != Idle {
+	if st.Available || st.Pending || st.State != UpdateStatusStateIdle {
 		t.Errorf("status = %+v", st)
 	}
 	wantProblem(t, e.do(http.MethodPost, updatePath, nil, opts{cookie: c.cookie, csrf: c.csrf}), http.StatusServiceUnavailable, "Updates per Knopf sind nicht eingerichtet.")

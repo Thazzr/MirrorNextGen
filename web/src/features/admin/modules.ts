@@ -5,6 +5,7 @@ import {
   IconCamera,
   IconCloud,
   IconDeviceDesktop,
+  IconHome,
   IconIcons,
   IconLayoutDashboard,
   IconNotes,
@@ -17,6 +18,7 @@ import { useCalendarTileStatus } from '../modules/calendar/admin/status.ts'
 import { useWeatherTileStatus } from '../modules/weather/admin/status.ts'
 import { useCameraTileStatus } from '../modules/camera/admin/status.ts'
 import { useBringTileStatus } from '../modules/bring/admin/status.ts'
+import { useHomeAssistantTileStatus } from '../modules/homeassistant/admin/status.ts'
 import { useWifiTileStatus } from '../modules/wifi/admin/status.ts'
 import { useIconsTileStatus } from './api/iconsStatus.ts'
 import { useLogbookTileStatus, useSystemTileStatus } from './api/systemStatus.ts'
@@ -133,6 +135,14 @@ export const adminModules: AdminModule[] = [
     path: 'bring',
     load: () => import('../modules/bring/admin/BringPage.tsx').then((m) => ({ default: m.BringPage })),
     useStatus: useBringTileStatus,
+  }),
+  entry({
+    key: 'homeassistant',
+    title: 'Home Assistant',
+    icon: IconHome,
+    path: 'homeassistant',
+    load: () => import('../modules/homeassistant/admin/HomeAssistantPage.tsx').then((m) => ({ default: m.HomeAssistantPage })),
+    useStatus: useHomeAssistantTileStatus,
   }),
   entry({
     key: 'logbook',

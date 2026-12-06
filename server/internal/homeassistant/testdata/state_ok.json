@@ -1,0 +1,21 @@
+{
+  "entity_id": "sensor.spiegel",
+  "state": "2",
+  "attributes": {
+    "version": 1,
+    "anwesend": true,
+    "hinweise": [{"typ": "toner", "stufe": 1, "text": "Toner Schwarz 0 %"}],
+    "kueche": {
+      "geschirrspueler": {"zustand": "laeuft", "ende": "2026-12-06T13:27:56+00:00", "fortschritt": 24},
+      "backofen": {"zustand": null, "temperatur": null}
+    },
+    "klingel": null,
+    "raeume": [
+      {"name": "Wohnzimmer", "ist": 23.0, "soll": 23.0, "status": null},
+      {"name": "Hanna", "ist": 21.2, "soll": 18.0, "status": null}
+    ],
+    "warmwasser": {"temperatur": 47, "bereit": true}
+  },
+  "last_changed": "2026-12-06T11:02:10.123456+00:00",
+  "last_updated": "2026-12-06T11:02:10.123456+00:00"
+}

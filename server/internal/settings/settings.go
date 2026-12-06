@@ -12,8 +12,9 @@ import (
 	"github.com/thazzr/mirrornextgen/server/internal/modules"
 )
 
-// SchemaVersion is the version of the settings file format. A file with any
-// other version is discarded, not migrated (nothing is deployed yet).
+// SchemaVersion is the version of the settings file format. A new section
+// needs no bump: a file without it loads with the section's defaults. A file
+// with any other version is set aside, not migrated.
 const SchemaVersion = 1
 
 // Messages of the field errors, keyed by field path in Validate.
@@ -152,7 +153,7 @@ func DefaultLayout() Layout {
 		TopLeft:     []string{"clock"},
 		TopRight:    []string{"weather", "camera"},
 		Middle:      []string{},
-		BottomLeft:  []string{"bring"},
+		BottomLeft:  []string{"homeassistant", "bring"},
 		BottomRight: []string{"wifi"},
 	}
 }
@@ -161,14 +162,15 @@ func DefaultLayout() Layout {
 // file written before a section existed still loads (see parse). Layout
 // holds slices, so Settings is compared with Equal, not ==.
 type Settings struct {
-	SchemaVersion int              `json:"schemaVersion"`
-	Display       DisplaySettings  `json:"display"`
-	Weather       WeatherSettings  `json:"weather"`
-	Wifi          WifiSettings     `json:"wifi"`
-	Bring         BringSettings    `json:"bring"`
-	Calendar      CalendarSettings `json:"calendar"`
-	Camera        CameraSettings   `json:"camera"`
-	Layout        Layout           `json:"layout"`
+	SchemaVersion int                   `json:"schemaVersion"`
+	Display       DisplaySettings       `json:"display"`
+	Weather       WeatherSettings       `json:"weather"`
+	Wifi          WifiSettings          `json:"wifi"`
+	Bring         BringSettings         `json:"bring"`
+	Calendar      CalendarSettings      `json:"calendar"`
+	Camera        CameraSettings        `json:"camera"`
+	HomeAssistant HomeAssistantSettings `json:"homeassistant"`
+	Layout        Layout                `json:"layout"`
 }
 
 // ModuleInput hands the modules directory what it needs to know about the
@@ -191,7 +193,7 @@ func (s Settings) ModuleAvailable(key string) bool {
 // Equal reports whether both settings hold the same content.
 func (s Settings) Equal(o Settings) bool {
 	return s.SchemaVersion == o.SchemaVersion && s.Display == o.Display &&
-		s.Weather == o.Weather && s.Wifi == o.Wifi && s.Bring == o.Bring && s.Calendar.equal(o.Calendar) && s.Camera == o.Camera && s.Layout.Equal(o.Layout)
+		s.Weather == o.Weather && s.Wifi == o.Wifi && s.Bring == o.Bring && s.Calendar.equal(o.Calendar) && s.Camera == o.Camera && s.HomeAssistant == o.HomeAssistant && s.Layout.Equal(o.Layout)
 }
 
 // clone deep-copies the parts of s that are slices.
@@ -240,6 +242,7 @@ func Defaults() Settings {
 		Bring:         BringSettings{MaxItems: 18, RefreshMinutes: 5},
 		Calendar:      defaultCalendar(),
 		Camera:        defaultCamera(),
+		HomeAssistant: defaultHomeAssistant(),
 		Layout:        DefaultLayout(),
 	}
 }
@@ -306,6 +309,7 @@ func (s Settings) validate(iconExists func(string) bool) map[string]string {
 	}
 	s.Calendar.validate(errs, iconExists)
 	s.Camera.validate(errs)
+	s.HomeAssistant.validate(errs)
 	s.validateLayout(errs)
 	if len(errs) == 0 {
 		return nil

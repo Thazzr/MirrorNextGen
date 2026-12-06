@@ -444,6 +444,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/homeassistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Assistant settings
+         * @description Returns the Home Assistant module settings. The access token never leaves the server; `hasToken` tells whether one is stored.
+         */
+        get: operations["getHomeAssistantSettings"];
+        /**
+         * Change the Home Assistant settings
+         * @description Validates and stores the Home Assistant settings. An absent or empty `token` keeps the stored one, `clearToken` deletes it. A new address requires the token to be sent again, so a stored token never goes to another host silently. Invalid values answer 400 with `errors` keyed by field name (`url`, `token`, `entityId`, `refreshSeconds`); nothing is stored then.
+         */
+        put: operations["updateHomeAssistantSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/homeassistant/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the connection to Home Assistant
+         * @description Fetches the sensor once with the sent values and reports the outcome; nothing is stored and the dashboard data is not touched. The body holds the current form values; an empty or absent `token` uses the stored one (same rules as the PUT, so a changed address needs the token). Invalid values, or a missing address or token, answer 400 with `errors` keyed by field name. A failed connection is a normal answer with `ok: false`.
+         */
+        post: operations["testHomeAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/homeassistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Assistant data for the dashboard
+         * @description Returns the notices, kitchen appliances, rooms and hot water state read from Home Assistant. Public, because the dashboard reads it without a session; it carries household information but neither the address, the token nor Home Assistant's raw object. Failures are reported in the body (`error`), not as an HTTP error, so the other dashboard areas stay visible.
+         */
+        get: operations["getDashboardHomeAssistant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/camera": {
         parameters: {
             query?: never;
@@ -778,10 +842,10 @@ export interface components {
         DisplayStatus: {
             powerOn: boolean;
             /**
-             * @description `schedule` when a night schedule is in effect, `test` during the test switch-off, `always` when there is no quiet time.
+             * @description `schedule` when a night schedule is in effect, `test` during the test switch-off, `always` when there is no quiet time, `absent` while nobody is home and the setting asks for the monitor to go off; test beats schedule beats absent.
              * @enum {string}
              */
-            reason: "schedule" | "test" | "always";
+            reason: "schedule" | "test" | "always" | "absent";
             /**
              * Format: date-time
              * @description Next switch of the schedule; absent without a schedule in effect.
@@ -821,7 +885,7 @@ export interface components {
             output: string;
             /** @description Shows the diagnose overlay on the mirror. */
             testPattern: boolean;
-            /** @description False while the night schedule or the test switch-off wants the monitor off. Agents and dashboards that predate this field treat a missing value as true. */
+            /** @description False while the night schedule, the test switch-off or the absence of everybody (Home Assistant, if the setting asks for it) wants the monitor off. Agents and dashboards that predate this field treat a missing value as true. */
             powerOn: boolean;
         };
         /** @description Weather settings as the admin UI reads them; the API key is never included. */
@@ -914,6 +978,119 @@ export interface components {
             specification?: string;
             /** @description Address of Bring!'s picture for the item; empty when none can be derived. */
             iconUrl: string;
+        };
+        /** @description Home Assistant settings as the admin UI reads them; the token is never included. */
+        HomeAssistantSettings: {
+            /** @description Address of Home Assistant such as http://10.10.20.10:8123; empty switches the module off. */
+            url: string;
+            /** @description True when an access token is stored. */
+            hasToken: boolean;
+            /** @description Sensor to read, such as sensor.spiegel. */
+            entityId: string;
+            /** @description Switches the monitor off while nobody is home. */
+            displayOffWhenAway: boolean;
+            /** @description Seconds between two fetches from Home Assistant. */
+            refreshSeconds: number;
+        };
+        /** @description New Home Assistant settings, or the form values of a connection test. */
+        HomeAssistantSettingsUpdate: {
+            url: string;
+            /** @description New access token; absent or empty keeps the stored one. */
+            token?: string;
+            /** @description Deletes the stored token. Not combinable with a new `token`. */
+            clearToken?: boolean;
+            entityId: string;
+            displayOffWhenAway: boolean;
+            refreshSeconds: number;
+        };
+        /** @description Outcome of a connection test. */
+        HomeAssistantTestResult: {
+            ok: boolean;
+            /** @description German text for the user. */
+            message: string;
+            /** @description True when somebody is home; only with `ok`. */
+            present?: boolean;
+            /**
+             * @description Kind of the failure; only without `ok`.
+             * @enum {string}
+             */
+            errorKind?: "unreachable" | "unauthorized" | "not_found" | "invalid";
+        };
+        /** @description Home Assistant state for the dashboard. */
+        DashboardHomeAssistant: {
+            /** @description False while address or token is missing; the dashboard then hides the module. */
+            configured: boolean;
+            /**
+             * Format: date-time
+             * @description When the data was fetched; present exactly when data is delivered.
+             */
+            updatedAt?: string;
+            /** @description German message when no current data is available. */
+            error?: string;
+            hints: components["schemas"]["HomeAssistantHint"][];
+            dishwasher?: components["schemas"]["HomeAssistantDishwasher"];
+            oven?: components["schemas"]["HomeAssistantOven"];
+            /**
+             * Format: date-time
+             * @description When the doorbell rang last, while that is still worth showing.
+             */
+            doorbellAt?: string;
+            rooms: components["schemas"]["HomeAssistantRoom"][];
+            hotWater?: components["schemas"]["HomeAssistantHotWater"];
+        };
+        /** @description A notice from Home Assistant. */
+        HomeAssistantHint: {
+            /** @description Identifier from Home Assistant such as rauch, fenster, tuer, heizung, internet, frost, toner, batterie or backup; open to extension and may be empty. */
+            type: string;
+            /** @description 1 info, 2 important, 3 alarm. */
+            level: number;
+            text: string;
+        };
+        /** @description State of the dishwasher. */
+        HomeAssistantDishwasher: {
+            /** @enum {string} */
+            state: "running" | "done";
+            /**
+             * Format: date-time
+             * @description Expected end of the program.
+             */
+            endsAt?: string;
+            progress?: number;
+        };
+        /** @description State of the oven. */
+        HomeAssistantOven: {
+            /** @enum {string} */
+            state: "on" | "hot";
+            /**
+             * Format: double
+             * @description Degrees Celsius.
+             */
+            temperature?: number;
+        };
+        /** @description One heated room. */
+        HomeAssistantRoom: {
+            name: string;
+            /**
+             * Format: double
+             * @description Current temperature in degrees Celsius.
+             */
+            current?: number;
+            /**
+             * Format: double
+             * @description Target temperature in degrees Celsius.
+             */
+            target?: number;
+            /** @enum {string} */
+            status?: "window" | "boost" | "fault";
+        };
+        /** @description State of the hot water supply. */
+        HomeAssistantHotWater: {
+            ready: boolean;
+            /**
+             * Format: double
+             * @description Degrees Celsius.
+             */
+            temperature?: number;
         };
         /** @description Camera settings as the admin UI reads them; the stream address is never included. */
         CameraSettings: {
@@ -1927,6 +2104,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardBring"];
+                };
+            };
+        };
+    };
+    getHomeAssistantSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored Home Assistant settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeAssistantSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateHomeAssistantSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeAssistantSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The stored Home Assistant settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeAssistantSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testHomeAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeAssistantSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The outcome of the connection test. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeAssistantTestResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardHomeAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Home Assistant state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardHomeAssistant"];
                 };
             };
         };

@@ -21,6 +21,7 @@ import (
 	"github.com/thazzr/mirrornextgen/server/internal/auth"
 	"github.com/thazzr/mirrornextgen/server/internal/calendar"
 	"github.com/thazzr/mirrornextgen/server/internal/display"
+	"github.com/thazzr/mirrornextgen/server/internal/homeassistant"
 	"github.com/thazzr/mirrornextgen/server/internal/icons"
 	"github.com/thazzr/mirrornextgen/server/internal/logbook"
 	"github.com/thazzr/mirrornextgen/server/internal/settings"
@@ -71,6 +72,8 @@ type testEnv struct {
 	go2rtc   *fakeGo2RTC
 	ow       *fakeOW
 	bring    *fakeBring
+	ha       *fakeHA
+	haSvc    *homeassistant.Service
 	feed     *fakeFeed
 	icons    *icons.Store
 	iconsDir string
@@ -102,6 +105,7 @@ func newTestEnvWithSettingsDir(t *testing.T, settingsDir string, mod ...func(*De
 	feed := newFakeFeed(t)
 	logs := &syncBuffer{}
 	bringSvc, fb := newTestBring(t, settingsStore, clock.now, logs)
+	haSvc, fha := newTestHomeAssistant(t, settingsStore, clock.now)
 	dataDir := t.TempDir()
 	iconStore, err := icons.Load(dataDir)
 	if err != nil {
@@ -120,6 +124,7 @@ func newTestEnvWithSettingsDir(t *testing.T, settingsDir string, mod ...func(*De
 	})
 	displayCtl := display.NewController(display.Options{
 		Schedule: func() display.Schedule { return settingsStore.Get().Display.Schedule },
+		Absent:   haSvc.Away,
 		Now:      clock.now,
 		Location: berlin,
 	})
@@ -127,21 +132,22 @@ func newTestEnvWithSettingsDir(t *testing.T, settingsDir string, mod ...func(*De
 	book := logbook.New()
 	controlDir := t.TempDir()
 	deps := Deps{
-		Build:    BuildInfo{Version: "1.2.3", Commit: "abc123", BuildTime: "2026-01-02T03:04:05Z"},
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Admin:    admin,
-		Sessions: auth.NewSessions(clock.now),
-		Throttle: auth.NewThrottle(clock.now),
-		Settings: settingsStore,
-		Weather:  weatherSvc,
-		Bring:    bringSvc,
-		Calendar: calSvc,
-		Icons:    iconStore,
-		Display:  displayCtl,
-		Camera:   camSvc,
-		Logbook:  book,
-		Update:   update.New(controlDir),
-		Now:      clock.now,
+		Build:         BuildInfo{Version: "1.2.3", Commit: "abc123", BuildTime: "2026-01-02T03:04:05Z"},
+		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Admin:         admin,
+		Sessions:      auth.NewSessions(clock.now),
+		Throttle:      auth.NewThrottle(clock.now),
+		Settings:      settingsStore,
+		Weather:       weatherSvc,
+		Bring:         bringSvc,
+		HomeAssistant: haSvc,
+		Calendar:      calSvc,
+		Icons:         iconStore,
+		Display:       displayCtl,
+		Camera:        camSvc,
+		Logbook:       book,
+		Update:        update.New(controlDir),
+		Now:           clock.now,
 	}
 	for _, m := range mod {
 		m(&deps)
@@ -157,7 +163,7 @@ func newTestEnvWithSettingsDir(t *testing.T, settingsDir string, mod ...func(*De
 			return next(ctx, w, r, req)
 		}
 	})
-	return &testEnv{handler: mux, clock: clock, patterns: mux.patterns, lastOp: lastOp, go2rtc: go2rtc, ow: ow, bring: fb, feed: feed, icons: iconStore, iconsDir: filepath.Join(dataDir, "icons"), logs: logs, book: book, controlDir: controlDir}
+	return &testEnv{handler: mux, clock: clock, patterns: mux.patterns, lastOp: lastOp, go2rtc: go2rtc, ow: ow, bring: fb, ha: fha, haSvc: haSvc, feed: feed, icons: iconStore, iconsDir: filepath.Join(dataDir, "icons"), logs: logs, book: book, controlDir: controlDir}
 }
 
 type opts struct {

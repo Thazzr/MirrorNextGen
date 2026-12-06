@@ -16,6 +16,7 @@ const (
 	ReasonSchedule Reason = "schedule"
 	ReasonTest     Reason = "test"
 	ReasonAlways   Reason = "always"
+	ReasonAbsent   Reason = "absent"
 )
 
 // Status is the monitor state at one moment.
@@ -34,6 +35,8 @@ type Options struct {
 	Schedule func() Schedule
 	Now      func() time.Time
 	Location *time.Location
+	// Absent reports that nobody is home; nil means never absent.
+	Absent func() bool
 }
 
 // Controller combines the stored schedule with the in-memory test override.
@@ -81,6 +84,10 @@ func (c *Controller) Status() Status {
 			st.NextSwitchAt = &at
 			st.NextSwitchOn = on
 		}
+	}
+	if st.PowerOn && c.opts.Absent != nil && c.opts.Absent() {
+		st.PowerOn = false
+		st.Reason = ReasonAbsent
 	}
 	c.mu.Lock()
 	testing := now.Before(c.testOffUntil)
