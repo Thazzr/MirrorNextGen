@@ -262,21 +262,68 @@ describe('music widget', () => {
     [1440, 720, 720, 1],
     [560, 720, 560, 560 / 720],
     [756, 600, 600, 600 / 720],
-  ])('is as high as the region is wide, at most maxHeight (width %i, max %i)', async (width, maxHeight, height, scale) => {
-    setup(dashboard([track()], { maxHeight }))
+  ])('is as high as the region is wide with several playbacks, at most maxHeight (width %i, max %i)', async (width, maxHeight, height, scale) => {
+    setup(dashboard([track(), track({ title: 'Lied B' })], { maxHeight }))
     await renderWidget(width)
     expect(root().style.height).toBe(`${height}px`)
     expect(Number(root().style.getPropertyValue('--s'))).toBeCloseTo(scale)
-    // The tile area is the height minus the 57 px head, and a single tile spans the region width.
     const area = document.querySelector<HTMLElement>('.mirror-music__tiles')!
     expect(parseFloat(area.style.height)).toBeCloseTo(height - 57 * scale)
+  })
+
+  it.each([
+    [756, 720, 1],
+    [560, 720, 560 / 720],
+    [756, 500, 500 / 720],
+  ])('lies across with one playback: 57 + 340 high, scaled (width %i, max %i)', async (width, maxHeight, scale) => {
+    setup(dashboard([track()], { maxHeight }))
+    await renderWidget(width)
+    expect(parseFloat(root().style.height)).toBeCloseTo((57 + 340) * scale)
+    expect(Number(root().style.getPropertyValue('--s'))).toBeCloseTo(scale)
+    const area = document.querySelector<HTMLElement>('.mirror-music__tiles')!
+    expect(parseFloat(area.style.height)).toBeCloseTo(340 * scale)
     expect(tiles()[0].style.width).toBe(`${width}px`)
+    expect(parseFloat(tiles()[0].style.height)).toBeCloseTo(340 * scale)
+  })
+
+  it('shows exactly 397 px for one playback in a 756 px region', async () => {
+    setup(dashboard([track()]))
+    await renderWidget(756)
+    expect(root().style.height).toBe('397px')
+  })
+
+  it('puts the cover beside a column of rooms, title, artist and time bar in the large tile', async () => {
+    setup(dashboard([track()]))
+    await renderWidget()
+    const tile = tiles()[0]
+    const [cover, column] = [...tile.children]
+    expect(cover).toHaveClass('mirror-music__cover')
+    expect(column).toHaveClass('mirror-music__column')
+    expect(column.querySelector('.mirror-music__cover')).toBeNull()
+    expect([...column.children].map((c) => c.className)).toEqual([
+      'mirror-music__rooms',
+      'mirror-music__title',
+      'mirror-music__artist',
+      'mirror-music__progress',
+    ])
+  })
+
+  it('ends the column of a radio tile with the LIVE line', async () => {
+    setup(dashboard([track({ kind: 'live', artist: undefined, source: 'SWR3', duration: undefined, since: NOW })]))
+    await renderWidget()
+    const column = tiles()[0].querySelector('.mirror-music__column')!
+    expect([...column.children].map((c) => c.className)).toEqual([
+      'mirror-music__rooms',
+      'mirror-music__title',
+      'mirror-music__artist',
+      'mirror-music__live',
+    ])
   })
 
   it('falls back to 720 until the region is measured', async () => {
     setup(dashboard([track()], { maxHeight: 2560 }))
     await renderWidget(null)
-    expect(root().style.height).toBe('720px')
+    expect(root().style.height).toBe('397px')
     expect(tiles()[0].style.width).toBe('720px')
   })
 

@@ -10,6 +10,8 @@ const FALLBACK_WIDTH = 720
 // Reference size of the design: every measure is given for 720 x 720 and scaled by height / 720.
 const REFERENCE = 720
 const HEAD = 57
+// One playback lies across: the tile area is only as high as the cover.
+const SINGLE_COVER = 340
 const GAP = 32
 const DEFAULT_REFRESH_MS = 30_000
 
@@ -99,11 +101,11 @@ function Tile({ item, rect, now }: { item: MusicItem; rect: TileRect; now: numbe
     body = (
       <>
         {cover}
-        <div className="mirror-music__text">
+        <div className="mirror-music__column">
+          <Rooms rooms={item.rooms} />
           <Text item={item} />
+          <Foot item={item} now={now} />
         </div>
-        <Rooms rooms={item.rooms} />
-        <Foot item={item} now={now} />
       </>
     )
   } else if (form === 'hoch') {
@@ -182,8 +184,10 @@ export function MusicWidget() {
 
   const width = regionWidth ?? FALLBACK_WIDTH
   const maxHeight = data?.maxHeight ?? REFERENCE
-  const height = Math.min(width, maxHeight)
-  const scale = height / REFERENCE
+  const squareHeight = Math.min(width, maxHeight)
+  const scale = squareHeight / REFERENCE
+  const single = data?.items.length === 1
+  const height = single ? (HEAD + SINGLE_COVER) * scale : squareHeight
   const rootStyle = { height, '--s': String(scale), '--u': `${scale}px` } as CSSProperties
 
   if (!data) {

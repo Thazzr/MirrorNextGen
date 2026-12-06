@@ -33,8 +33,8 @@
 .mirror-music__tiles { flex: none; position: relative; width: 100%; }
 .mirror-music__tile { box-sizing: border-box; display: flex; overflow: hidden; position: absolute; }
 .mirror-music__tile--paused { opacity: .45; }
-.mirror-music__tile--gross, .mirror-music__tile--hoch, .mirror-music__tile--klein { flex-direction: column; }
-.mirror-music__tile--gross { gap: calc(22 * var(--u)); }
+.mirror-music__tile--hoch, .mirror-music__tile--klein { flex-direction: column; }
+.mirror-music__tile--gross { flex-direction: row; gap: calc(32 * var(--u)); }
 .mirror-music__tile--hoch { gap: calc(16 * var(--u)); }
 .mirror-music__tile--klein { gap: calc(12 * var(--u)); }
 .mirror-music__tile--breit { flex-direction: row; gap: calc(28 * var(--u)); }
@@ -52,7 +52,7 @@
 .mirror-music__placeholder i { font-size: calc(96 * var(--u)); line-height: 1; }
 .mirror-music__tile--hoch .mirror-music__placeholder i, .mirror-music__tile--breit .mirror-music__placeholder i { font-size: calc(72 * var(--u)); }
 .mirror-music__tile--klein .mirror-music__placeholder i { font-size: calc(44 * var(--u)); }
-.mirror-music__tile--gross .mirror-music__cover { height: calc(400 * var(--u)); width: calc(400 * var(--u)); }
+.mirror-music__tile--gross .mirror-music__cover { height: calc(340 * var(--u)); width: calc(340 * var(--u)); }
 .mirror-music__tile--klein .mirror-music__cover { height: calc(140 * var(--u)); width: calc(140 * var(--u)); }
 .mirror-music__cover-box { aspect-ratio: 1; flex: none; max-width: 100%; }
 .mirror-music__cover-box .mirror-music__cover { height: 100%; width: 100%; }
@@ -78,8 +78,16 @@
 .mirror-music__rooms i { flex: none; line-height: 1; }
 
 /* gross */
-.mirror-music__tile--gross .mirror-music__title { font-size: calc(44 * var(--u)); line-height: 1.1; white-space: nowrap; text-overflow: ellipsis; }
-.mirror-music__tile--gross .mirror-music__artist { font-size: calc(30 * var(--u)); white-space: nowrap; text-overflow: ellipsis; }
+.mirror-music__tile--gross .mirror-music__column { gap: calc(14 * var(--u)); }
+.mirror-music__tile--gross .mirror-music__title {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  display: -webkit-box;
+  font-size: calc(44 * var(--u));
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.mirror-music__tile--gross .mirror-music__artist { -webkit-box-orient: vertical; -webkit-line-clamp: 2; display: -webkit-box; font-size: calc(30 * var(--u)); }
 .mirror-music__tile--gross .mirror-music__rooms { font-size: calc(17 * var(--u)); }
 .mirror-music__tile--gross .mirror-music__rooms i { font-size: calc(18 * var(--u)); }
 /* hoch and breit */
