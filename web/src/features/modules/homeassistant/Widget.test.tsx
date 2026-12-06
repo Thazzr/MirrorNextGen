@@ -61,7 +61,7 @@ describe('home assistant widget', () => {
   it('takes the symbol from the table and falls back to the neutral one', async () => {
     const table: [string, string][] = [
       ['rauch', 'fire'], ['fenster', 'window'], ['tuer', 'door-open'], ['heizung', 'thermometer-half'], ['internet', 'wifi-off'],
-      ['frost', 'snow'], ['toner', 'printer'], ['batterie', 'battery'], ['backup', 'hdd'], ['neu', 'info-circle'], ['', 'info-circle'], ['constructor', 'info-circle'],
+      ['frost', 'snow'], ['toner', 'printer'], ['batterie', 'battery'], ['backup', 'hdd'], ['ignaz', 'robot'], ['boiler', 'fire'], ['neu', 'info-circle'], ['', 'info-circle'], ['constructor', 'info-circle'],
     ]
     for (const [type, icon] of table) expect(hintIcon(type)).toBe(icon)
     setup({ ...base, hints: [{ type: 'unbekannt', level: 1, text: 'Etwas' }, { type: '', level: 1, text: 'Leer' }] })
