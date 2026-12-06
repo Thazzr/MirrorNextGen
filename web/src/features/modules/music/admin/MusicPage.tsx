@@ -118,7 +118,7 @@ function MusicForm({ saved }: { saved: MusicSettings }) {
           </Title>
           <NumberInput
             label="Höchsthöhe"
-            description="Musik füllt die Breite seiner Region und ist so hoch wie breit, höchstens so hoch."
+            description="Musik füllt die Breite seiner Region. Mit mehreren Wiedergaben ist es so hoch wie breit, höchstens so hoch; eine einzelne steht quer und braucht etwa die Hälfte."
             suffix=" px"
             min={320}
             max={2560}

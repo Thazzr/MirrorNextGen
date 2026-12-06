@@ -129,7 +129,7 @@ Der Spiegel liest einen einzigen Sensor aus Home Assistant (Vorgabe `sensor.spie
 5. **Bildschirm bei Abwesenheit:** Der Schalter **Bildschirm aus, wenn niemand zuhause** schaltet den Monitor aus, solange der Sensor `anwesend: false` meldet. Ist Home Assistant nicht erreichbar oder liefert Unbrauchbares, bleibt der Monitor an. Test-Aus und Nachtruhe haben Vorrang.
 6. **Musik (Modul „Musik“):** Liefert der Sensor das Attribut `musik` (Liste der laufenden Wiedergaben, Datenvertrag Version 1), zeigt der Spiegel bis zu vier davon mit Cover, Räumen und Zeitleiste; Radio erscheint als „LIVE“.
    - Die Cover holt der Spiegel selbst über `/api/media_player_proxy/…` von Home Assistant, mit demselben Token. Der Browser bekommt weder Adresse noch Token.
-   - Admin → **Musik**: Höchsthöhe (Vorgabe 720 px; das Modul füllt die Breite seiner Region und ist quadratisch) und wie lange Pausiertes stehen bleibt (Vorgabe 15 Minuten, 0 = gar nicht).
+   - Admin → **Musik**: Höchsthöhe (Vorgabe 720 px; das Modul füllt die Breite seiner Region, mit mehreren Wiedergaben quadratisch, mit einer quer und etwa halb so hoch) und wie lange Pausiertes stehen bleibt (Vorgabe 15 Minuten, 0 = gar nicht).
    - Das Modul steht in der Standardanordnung oben rechts unter der Kamera. Auf einer bestehenden Installation fügst du es unter Admin → Anordnung hinzu. Läuft nichts, nimmt es keinen Platz ein.
 
 Läuft die Abfrage nicht: Admin → Logbuch zeigt Wechsel zwischen „home assistant reachable“ und „home assistant not reachable“ mit der Fehlerart (`unreachable`, `unauthorized`, `not_found`, `invalid`).
@@ -150,7 +150,7 @@ Läuft die Abfrage nicht: Admin → Logbuch zeigt Wechsel zwischen „home assis
   - [ ] Warmwasser: Der Speicher unter den Räumen zeigt die Temperatur aus Home Assistant. Der Füllstand passt zur Skala unter Admin → Home Assistant → Warmwasser (Vorgabe 20–60 °C). Ist das Wasser nicht bereit, erscheinen Füllung und „nicht bereit“ gelb. Eine geänderte Skala ist nach etwa 5 Sekunden am Spiegel.
   - [ ] Mit **Bildschirm aus, wenn niemand zuhause** und `anwesend: false` in Home Assistant geht der Monitor binnen etwa einer Minute aus, und das Logbuch zeigt „home assistant: nobody home“. Wieder anwesend: Der Monitor geht an.
   - [ ] Mit falscher Adresse bleibt der Monitor an, und das Modul zeigt die Fehlermeldung.
-  - [ ] Musik: Eine laufende Wiedergabe erscheint mit Cover; die Zeit läuft im Sekundentakt; pausiert wird sie abgedunkelt und verschwindet nach der eingestellten Zeit; ein Radiosender zeigt „LIVE seit …“.
+  - [ ] Musik: Eine laufende Wiedergabe erscheint mit Cover; die Zeit läuft im Sekundentakt; pausiert wird sie abgedunkelt und verschwindet nach der eingestellten Zeit; ein Radiosender zeigt „LIVE seit …“. Eine einzelne Wiedergabe steht quer: Cover links, Text rechts.
 - [ ] Eine Änderung unter Admin (z. B. ein Modul in der Anordnung verschieben) erscheint am Spiegel nach etwa 5 Sekunden.
 - [ ] Bring!: Ein eigener Artikel ohne Bring!-Bild zeigt Bring!s Buchstabenbild. Erscheint nur der Buchstabe als Text, stimmt die angenommene Bildadresse nicht (bitte melden).
 

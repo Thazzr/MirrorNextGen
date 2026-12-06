@@ -51,7 +51,7 @@ describe('music page', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Pausierte Wiedergaben' })).toBeInTheDocument()
     expect(screen.getByLabelText('Höchsthöhe')).toHaveValue('720 px')
     expect(screen.getByLabelText('Pausierte ausblenden nach')).toHaveValue('15 min')
-    expect(screen.getByText('Musik füllt die Breite seiner Region und ist so hoch wie breit, höchstens so hoch.')).toBeInTheDocument()
+    expect(screen.getByText('Musik füllt die Breite seiner Region. Mit mehreren Wiedergaben ist es so hoch wie breit, höchstens so hoch; eine einzelne steht quer und braucht etwa die Hälfte.')).toBeInTheDocument()
     expect(screen.getByText('0 = pausierte nie zeigen')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Übersicht/ })).toBeInTheDocument()
     expect(bar()).not.toBeInTheDocument()
