@@ -88,7 +88,7 @@ Die Verwaltung liegt unter `/admin` und funktioniert am Handy wie am Rechner.
 - **Bring!:** Anmeldung mit E-Mail und Passwort deines Bring!-Kontos; die Liste wählst du aus. Am Spiegel erscheinen bis zu 18 Einträge.
 - **Home Assistant (Modul „Zuhause“):**
   - Der Spiegel liest alle 30 Sekunden einen Sensor aus Home Assistant (Vorgabe `sensor.spiegel`), nur lesend, mit dem Token eines eigenen HA-Benutzers ohne Admin-Rechte. Das Token bleibt auf dem Server.
-  - Am Spiegel erscheinen Hinweise (Alarm rot, wichtig gelb), Geschirrspüler und Backofen, das letzte Klingeln, die Raumtemperaturen und das Warmwasser. Was davon kommt, legt der Sensor in Home Assistant fest.
+  - Am Spiegel erscheinen Hinweise (Alarm rot, wichtig gelb), Geschirrspüler und Backofen, das letzte Klingeln, die Raumtemperaturen mit Sollwert und das Warmwasser. Was davon kommt, legt der Sensor in Home Assistant fest.
   - Mit „Bildschirm aus, wenn niemand zuhause“ geht der Monitor aus, solange Home Assistant Abwesenheit meldet. Ist Home Assistant nicht erreichbar, bleibt er an.
   - Einrichtung in [`deploy/INSTALL.md`](deploy/INSTALL.md), Abschnitt „Home Assistant“.
 - **Nachtruhe (unter „Anzeige“):** Aus- und Einschaltzeit, auch über Mitternacht, in der Zeitzone aus `TZ`. Der Kiosk schaltet den Monitor per `wlr-randr` aus, das Dashboard zeigt in der Zeit nur Schwarz und arbeitet nicht. Ein Knopf schaltet den Monitor zum Test 10 Sekunden aus.
