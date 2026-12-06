@@ -107,10 +107,15 @@ Pi 5 · Ubuntu 26.04 Server · Host: nur Docker
   - Vorrang beim Ausschalten: Test-Aus vor Nachtruhe vor Abwesenheit (`absent`, siehe Home Assistant). An ist der Monitor nur, wenn keiner davon aus verlangt; `nextSwitchAt` bleibt die Nachtruhe.
   - `kioskd` schaltet mit `--off`/`--on`, setzt nach `--on` die Drehung neu und bleibt beim zuletzt geschalteten Ausgang, auch wenn er ausgeschaltet als `enabled: false` erscheint.
   - Das Dashboard rendert bei `powerOn: false` nur eine schwarze Fläche (Rückfall für Monitore, die das Abschalten ignorieren, und keine Arbeit in der Nacht).
+- **Admin-Änderungen erreichen den Spiegel nach höchstens ~5 s** (Nutzerwunsch 2026-12-06), ohne die Widgets öfter abzufragen.
+  - Der Settings-Store führt eine Revision (`Store.Revision()`): ein Zufallswert je Start plus ein Zähler, der nur nach erfolgreichem Speichern mit geändertem Inhalt steigt. Sie verrät nichts über den Inhalt.
+  - Der Kiosk-Zustand liefert sie als `settingsRevision`. Das Dashboard fragt ihn ohnehin alle 5 s ab und invalidiert bei einem Wechsel alle Queries unter `['dashboard', …]` (`useRefreshOnSettingsChange`). Deshalb beginnt **jeder Dashboard-Query-Key mit `'dashboard'`**.
 - **Home Assistant nur lesen** (Nutzerentscheidung 2026-12-06).
   - Abruf: `internal/homeassistant` fragt alle 10–300 s (Vorgabe 30) `GET {url}/api/states/{entityId}` ab (Vorgabe `sensor.spiegel`). Das Token gehört einem eigenen HA-Benutzer „Spiegel“ ohne Admin-Rechte.
   - Keine Gegenrichtung: HA schickt nichts an den Spiegel, der Spiegel steuert nichts in HA und hat keinen Steuer-Endpunkt dafür.
-  - Inhalte legt HA fest: Der Sensor liefert fertige Texte und Werte (Datenvertrag Version 1 in `attributes`: `version`, `anwesend`, `hinweise`, `kueche`, `klingel`, `raeume`, `warmwasser`), der Spiegel stellt sie nur dar. Einzelne Entitäten wählt man nicht im Spiegel aus.
+  - Inhalte legt HA fest: Der Sensor liefert fertige Texte und Werte (Datenvertrag Version 1 in `attributes`: `version`, `anwesend`, `hinweise`, `kueche`, `klingel`, `raeume`, `warmwasser`, `musik`), der Spiegel stellt sie nur dar. Einzelne Entitäten wählt man nicht im Spiegel aus.
+  - Musik (Modul `music`, Nutzerentscheidung 2026-12-06): `musik` ist eine Liste von Wiedergaben (Räume, Titel, Interpret, Album, Quelle, `status` spielt/pausiert, `art` Titel/Live, `seit`, Dauer und Position mit Zeitpunkt, `bild`). Der Server zeigt höchstens vier, Pausiertes nur bis `pausedHideMinutes` nach `seit` (`music.Visible`, reine Funktion mit `now`). Die Zeitleiste rechnet der Browser im Sekundentakt hoch.
+  - Cover-Proxy `GET /api/v1/dashboard/music/cover/{coverId}`: Die id ist ein SHA-256 des Bildpfads, nie der Pfad. Der Server holt nur relative Pfade unter `/api/media_player_proxy/` ohne `..`, nur von der eingestellten HA-Adresse (ohne Weiterleitungen), nur `image/*` bis 2 MB in 5 s, und liefert sonst 404. Weder Token noch Adresse noch Bildpfad erscheinen in Antworten oder im Log.
   - Auswertung: Unbekannte Felder werden ignoriert, ein Feld mit falschem Typ fällt einzeln weg. `version` ≠ 1 ist ein Fehler.
   - Das Token ist ein Geheimnis. Der Client folgt keinen Weiterleitungen, und bei einer neuen Adresse muss das Token neu eingegeben werden, damit es nie unbemerkt an einen anderen Rechner geht. Das Logbuch schreibt nur bei Wechseln (erreichbar/nicht erreichbar, anwesend/abwesend) und nennt nur den Host.
   - Anwesenheit: `Present(last, now)` ist eine reine Funktion. „Niemand zuhause“ gilt nur bei einem erfolgreichen, aktuellen Abruf (höchstens max(2 min, 2 × Intervall) alt) mit `version` 1 und `anwesend: false`. In jedem anderen Fall gilt „zuhause“: Ist HA weg oder liefert Unbrauchbares, bleibt der Bildschirm an. Abgeschaltet wird nur mit der Einstellung „Bildschirm aus, wenn niemand zuhause“.
@@ -125,7 +130,7 @@ Pi 5 · Ubuntu 26.04 Server · Host: nur Docker
 
 Nutzerentscheidung 2026-11-14: Der Spiegel besteht aus **internen Modulen**, und der Nutzer **ordnet sie frei an**. Ein Plugin-System mit Fremdcode zur Laufzeit gibt es bewusst nicht.
 
-- **Module:** Uhr (`clock`), Wetter (`weather`), Kalender-Bereiche (`calendar:<bereichs-id>`, eine Instanz je Bereich), Schichten (`calendar:<bereichs-id>` vom Typ Schichten), WLAN (`wifi`), Bring! (`bring`), Kamera (`camera`) und Zuhause (`homeassistant`). Ein Modul bringt mit:
+- **Module:** Uhr (`clock`), Wetter (`weather`), Kalender-Bereiche (`calendar:<bereichs-id>`, eine Instanz je Bereich), Schichten (`calendar:<bereichs-id>` vom Typ Schichten), WLAN (`wifi`), Bring! (`bring`), Kamera (`camera`), Zuhause (`homeassistant`) und Musik (`music`). Ein Modul bringt mit:
   - einen Einstellungsabschnitt in `settings.json`;
   - eigene, typisierte Endpunkte im Vertrag: Einstellungen (geschützt) und Dashboard-Daten (öffentlich, ohne Geheimnisse);
   - ein Go-Paket unter `internal/<modul>`;
@@ -140,14 +145,20 @@ Nutzerentscheidung 2026-11-14: Der Spiegel besteht aus **internen Modulen**, und
 - **Anordnung (`layout` in `settings.json`):** Fünf Regionen des 1440×2560-Dashboards:
   - `topLeft` und `topRight` (die beiden Spalten 45 % | 55 % wie in SmartMirror2);
   - `middle` (volle Breite darunter);
-  - `bottomLeft` und `bottomRight` (am unteren Rand verankert).
+  - `bottomLeft` und `bottomRight` (am unteren Rand verankert, fest 880 | 560 px breit).
 
-  Jede Region ist eine geordnete Liste von Modulschlüsseln. Jeder Schlüssel darf höchstens einmal vorkommen. Was in keiner Region steht, ist ausgeschaltet. Die Vorgabe folgt SmartMirror2, ergänzt um Zuhause. Sie gilt nur, solange keine Anordnung gespeichert ist:
+  Jede Region ist eine geordnete Liste von Modulschlüsseln. Jeder Schlüssel darf höchstens einmal vorkommen. Was in keiner Region steht, ist ausgeschaltet. Die Vorgabe folgt SmartMirror2, ergänzt um Zuhause und Musik. Sie gilt nur, solange keine Anordnung gespeichert ist:
   - `topLeft`: Uhr, dann die Kalender-Bereiche;
-  - `topRight`: Wetter, Kamera;
+  - `topRight`: Wetter, Kamera, Musik;
   - `bottomLeft`: Zuhause, dann Bring!;
   - `bottomRight`: WLAN.
 - **Dashboard:** Es lädt die Anordnung öffentlich (`GET /api/v1/dashboard/layout`) und zeigt je Region die Widgets in Reihenfolge. Ein unbekannter Schlüssel wird übersprungen. Jedes Widget lädt seine Daten selbst und zeigt Fehler an Ort und Stelle.
+- **Module skalieren mit ihrer Region** (Nutzerentscheidung 2026-12-06).
+  - `Region` (`features/dashboard/Region.tsx`) misst ihre Inhaltsbreite per `ResizeObserver` (ungezoomt, 0 wird ignoriert) und setzt sie als unitlose CSS-Variable `--region-width` und als Context (`useRegionWidth()`).
+  - Jedes Widget skaliert am Wurzelelement mit `zoom: calc(var(--region-width, R) / R)`, R ist seine Bezugsbreite: Uhr, Kalender, Zuhause 648 (oben links); Wetter, Kamera 756 (oben rechts); Bring! 880; WLAN 560. In der Bezugsregion ist es pixelgleich zu einem Widget ohne Zoom.
+  - Im Zoom liefern `clientWidth` und `ResizeObserver` ungezoomte, `getBoundingClientRect()` gezoomte Werte; eigene Messungen nehmen die ungezoomten. Das braucht Chromium mit standardisiertem CSS-`zoom` (ab 128).
+  - Musik rechnet seine Größe selbst (kein `zoom`): Breite der Region, quadratisch, höchstens `maxHeight` hoch (Vorgabe 720), alle Maße × Höhe/720.
+  - Ein neues Widget bekommt eine Bezugsbreite und eine Zeile in `features/dashboard/scaleCss.test.ts`.
 - **Admin:** Eine Seite „Anordnung“ stellt die Regionen als Spiegel-Skizze dar. Sie fügt Module hinzu und entfernt sie, verschiebt sie zwischen Regionen und ändert die Reihenfolge, per Knöpfen (bedienbar am Handy und per Tastatur; Ziehen kann später dazukommen). Gespeichert wird über die Leiste „Ungespeicherte Änderungen“.
 - **Neues Modul anlegen:**
   1. Einstellungsabschnitt mit Validierung;
@@ -184,7 +195,10 @@ Nutzerentscheidung 2026-11-14: Der Spiegel besteht aus **internen Modulen**, und
     - Überschrift wie die Kalender-Bereiche.
     - Zeilen wie die Terminliste: Symbol, Name, Wert rechts; Hinweise über die ganze Breite in Stufenfarbe.
     - Räume als Kacheln wie die 3-Tage-Vorhersage, Istwert groß und Sollwert immer klein daneben („23,0° / 23°“). Spalten gleichmäßig: 4 Räume als 2 × 2, sonst 3.
-    - Oben bündig ohne eigenen Innenabstand, unten mit Breite und Abstand von Bring!.
+    - Oben bündig ohne eigenen Innenabstand, unten mit dem Innenabstand von Bring!.
+    - Hinweis-Symbole kommen aus einer festen Tabelle (`homeassistant/icons.ts`, z. B. `ignaz` → Roboter, `boiler` → Flamme).
+  - **Widget „Musik“** (Nutzerentscheidung 2026-12-06, Entwurf V3): Kopf „Musik“, darunter 1–4 Kacheln je nach Anzahl der Wiedergaben (1 groß, 2 hoch, 3 = eine breit + zwei klein, 4 klein). Cover über den Cover-Proxy, sonst Platzhalter mit Note; Titel, Interpret, Räume; Zeitleiste mit laufender Zeit, bei Radio („Live“) stattdessen „LIVE seit HH:MM“. Pausiertes ist abgedunkelt. Ohne Wiedergabe nimmt das Modul keinen Platz ein.
+  - **Bring!-Symbole:** Artikelbild von Bring!, sonst Bring!s Buchstabenbild (`…/items/<buchstabe>.png`, aus der Entwicklungsumgebung nicht prüfbar), sonst der Buchstabe als Text. Ein Bild, das nicht lädt, führt zur nächsten Stufe.
 - **Das Admin-UI ist ein vollständiger Neuentwurf** (Nutzerentscheidung 2026-11-14): Aus dem Admin-Bereich von SmartMirror2 werden weder Aufbau noch Gestaltung übernommen, nur der fachliche Umfang der Einstellungen. Festgelegt im Feinplan von Phase 2 (Nutzerentscheidung 2026-11-14):
   - **Bibliothek:** Mantine (`@mantine/core`, `hooks`, `form`, `notifications`), Symbole aus `@tabler/icons-react`. Bootstrap-Icons bleiben dem Dashboard vorbehalten.
   - **Immer dunkel** (`forceColorScheme="dark"`), Schrift IBM Plex Sans wie am Spiegel, Akzentfarbe Gelb (`primaryColor: 'yellow'`, `autoContrast: true`, angelehnt an den Spiegel-Akzent `#f6b73c`).

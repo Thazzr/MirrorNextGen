@@ -2,11 +2,11 @@
 
 Der Nachfolger von SmartMirror2, inzwischen im Einsatz: ein schlanker Smart Mirror für einen **Raspberry Pi 5** mit **Ubuntu 26.04 LTS Server** (ohne Desktop). Alles läuft in Docker. Das Dashboard erscheint im Vollbild auf einem WQHD-Monitor im Hochformat (1440×2560). Die Drehung lässt sich in der App einstellen.
 
-> **Stand: Version 1.0.0, im Einsatz am Spiegel im Esszimmer; SmartMirror2 ist abgelöst. Neu: Home-Assistant-Anbindung (Phase 8).**
-> - **Verwaltung unter `/admin`:** Anordnung, Anzeige (mit Nachtruhe), Wetter, Kamera, WLAN-QR-Code, Kalender (Kalender, Bereiche, Regeln, Vorschau), Symbole, Bring!-Einkaufsliste, Home Assistant, Logbuch, System (Version, Update per Knopf) und Konto.
-> - **Dashboard:** Es zeigt die Module Uhr, Wetter, Kamera, Kalender-Bereiche, Schichten, Bring!, Zuhause und WLAN-QR-Code in der eingestellten Anordnung, im Look von SmartMirror2.
+> **Stand: Version 1.0.0, im Einsatz am Spiegel im Esszimmer; SmartMirror2 ist abgelöst. Neu seit 1.0.0 (Phase 9): Modul „Musik“ aus Home Assistant, Module skalieren mit ihrer Region, Bring!-Buchstabenbilder, Admin-Änderungen nach wenigen Sekunden am Spiegel.**
+> - **Verwaltung unter `/admin`:** Anordnung, Anzeige (mit Nachtruhe), Wetter, Kamera, WLAN-QR-Code, Kalender (Kalender, Bereiche, Regeln, Vorschau), Symbole, Bring!-Einkaufsliste, Home Assistant, Musik, Logbuch, System (Version, Update per Knopf) und Konto.
+> - **Dashboard:** Es zeigt die Module Uhr, Wetter, Kamera, Kalender-Bereiche, Schichten, Bring!, Zuhause, Musik und WLAN-QR-Code in der eingestellten Anordnung, im Look von SmartMirror2. Jedes Modul skaliert mit der Breite seiner Region.
 > - **Kiosk-Container:** Er zeigt das Dashboard per Cage und Chromium im Vollbild, dreht es zur Laufzeit und schaltet den Monitor zur Nachtruhe aus und, wenn gewünscht, wenn niemand zuhause ist.
-> - **Noch offen:** die Abnahme der Home-Assistant-Anbindung am Gerät (siehe [`deploy/INSTALL.md`](deploy/INSTALL.md), Abschnitt „Home Assistant“).
+> - **Noch offen:** die Abnahme der Home-Assistant-Anbindung mit Musik und der Bring!-Buchstabenbilder am Gerät (siehe [`deploy/INSTALL.md`](deploy/INSTALL.md), Abschnitt „Home Assistant“ und Abnahme-Checkliste).
 
 ## Architektur
 
@@ -26,7 +26,7 @@ Pi 5 · Ubuntu 26.04 Server · Host: nur Docker (docker compose up -d)
 | Pfad | Inhalt |
 |---|---|
 | `api/` | OpenAPI-Vertrag |
-| `server/` | Go-Modul: `cmd/mirror` (Server), `cmd/kioskd` (Kiosk-Agent), `internal/{api,auth,bring,calendar,camera,config,display,fsutil,homeassistant,httpserver,icons,kiosk,logbook,modules,settings,update,weather,web,wifi}` |
+| `server/` | Go-Modul: `cmd/mirror` (Server), `cmd/kioskd` (Kiosk-Agent), `internal/{api,auth,bring,calendar,camera,config,display,fsutil,homeassistant,httpserver,icons,kiosk,logbook,modules,music,settings,update,weather,web,wifi}` |
 | `web/` | React-App (`src/app`, `src/shared`, `src/features/{dashboard,admin,modules}`); je Modul ein Ordner mit Widget und Admin-Seite; die Verwaltung (Mantine) lädt als eigener Chunk; `src/vendor/go2rtc` ist der Player von go2rtc (MIT) |
 | `kiosk/` | Dockerfile des Kiosk-Images (Cage, Chromium, kioskd) |
 | `deploy/` | `compose.yaml`, `.env.example`, `INSTALL.md` (Installation auf dem Pi) und `host/` (Update-Dienst für den Host) |
@@ -76,7 +76,8 @@ Die Verwaltung liegt unter `/admin` und funktioniert am Handy wie am Rechner.
 - **Fehlversuche:** Nach 5 falschen Passwörtern in 15 Minuten sperrt der Server weitere Versuche dieser Adresse vorübergehend.
 - **Einstellungen:** Sie liegen in `<MIRROR_DATA_DIR>/settings.json`. Eine unlesbare oder fremde Datei wird als `settings.json.discarded-<Zeit>` beiseitegelegt, und der Server startet mit Standardwerten.
 - **Passwort vergessen:** Server stoppen, `admin.json` im Datenverzeichnis löschen, neu starten und neu einrichten.
-- **Module und Anordnung:** Der Spiegel besteht aus Modulen: Uhr, Wetter, Kamera, WLAN-QR-Code, je ein Modul pro Kalender-Bereich, Bring! und Zuhause. Unter „Anordnung“ legst du fest, welches Modul in welcher der fünf Regionen steht: oben links, oben rechts, Mitte, unten links, unten rechts. Was nicht eingeordnet ist, bleibt aus.
+- **Module und Anordnung:** Der Spiegel besteht aus Modulen: Uhr, Wetter, Kamera, WLAN-QR-Code, je ein Modul pro Kalender-Bereich, Bring!, Zuhause und Musik. Unter „Anordnung“ legst du fest, welches Modul in welcher der fünf Regionen steht: oben links, oben rechts, Mitte, unten links, unten rechts. Was nicht eingeordnet ist, bleibt aus. Ein Modul wächst und schrumpft mit der Breite seiner Region (unten links 880 px, unten rechts 560 px).
+- **Übernahme am Spiegel:** Gespeicherte Änderungen erscheinen am Spiegel nach etwa 5 Sekunden.
 - **Wetter:** Es braucht einen OpenWeather-API-Key mit dem Abo „One Call API 3.0“ (1.000 Abrufe am Tag sind kostenlos).
 - **Kalender:**
   - Du trägst beliebig viele private iCal-Links ein (Google, iCloud, Outlook) und legst Bereiche an, entweder Terminlisten oder eine Schichtanzeige für den Dienstplan. Neue Bereiche erscheinen oben links.
@@ -85,12 +86,13 @@ Die Verwaltung liegt unter `/admin` und funktioniert am Handy wie am Rechner.
   - Serientermine, Ausnahmen, ganz- und mehrtägige Termine sowie Zeitzonen werden korrekt berechnet.
   - Die iCal-Adressen bleiben auf dem Server.
 - **Symbole:** eigene SVG- oder PNG-Dateien bis 256 KB. SVGs werden auf aktive Inhalte geprüft.
-- **Bring!:** Anmeldung mit E-Mail und Passwort deines Bring!-Kontos; die Liste wählst du aus. Am Spiegel erscheinen bis zu 18 Einträge.
+- **Bring!:** Anmeldung mit E-Mail und Passwort deines Bring!-Kontos; die Liste wählst du aus. Am Spiegel erscheinen bis zu 18 Einträge. Hat ein Artikel kein eigenes Bild, zeigt der Spiegel Bring!s Buchstabenbild, sonst den Buchstaben als Text.
 - **Home Assistant (Modul „Zuhause“):**
   - Der Spiegel liest alle 30 Sekunden einen Sensor aus Home Assistant (Vorgabe `sensor.spiegel`), nur lesend, mit dem Token eines eigenen HA-Benutzers ohne Admin-Rechte. Das Token bleibt auf dem Server.
   - Am Spiegel erscheinen Hinweise (Alarm rot, wichtig gelb), Geschirrspüler und Backofen, das letzte Klingeln, die Raumtemperaturen mit Sollwert und das Warmwasser. Was davon kommt, legt der Sensor in Home Assistant fest.
   - Mit „Bildschirm aus, wenn niemand zuhause“ geht der Monitor aus, solange Home Assistant Abwesenheit meldet. Ist Home Assistant nicht erreichbar, bleibt er an.
   - Einrichtung in [`deploy/INSTALL.md`](deploy/INSTALL.md), Abschnitt „Home Assistant“.
+- **Musik:** Was in den Räumen läuft, liefert derselbe Home-Assistant-Sensor (Attribut `musik`). Der Spiegel zeigt bis zu vier Wiedergaben mit Cover, Räumen und laufender Zeitleiste, Radio als „LIVE“. Das Modul füllt die Breite seiner Region und ist quadratisch, höchstens so hoch wie eingestellt (Vorgabe 720 px). Pausiertes verschwindet nach der eingestellten Zeit (Vorgabe 15 Minuten). Die Cover holt der Server von Home Assistant; der Browser sieht weder Adresse noch Token.
 - **Nachtruhe (unter „Anzeige“):** Aus- und Einschaltzeit, auch über Mitternacht, in der Zeitzone aus `TZ`. Der Kiosk schaltet den Monitor per `wlr-randr` aus, das Dashboard zeigt in der Zeit nur Schwarz und arbeitet nicht. Ein Knopf schaltet den Monitor zum Test 10 Sekunden aus.
 - **Logbuch:** die letzten 500 Meldungen des Servers seit dem Start, filterbar nach Warnungen und Fehlern. Die Kachel zählt Warnungen und Fehler.
 - **System:** installierte Version und **Update per Knopf**. Der Server legt nur eine Anfrage-Datei in `MIRROR_CONTROL_DIR` ab, ein systemd-Dienst auf dem Host (`deploy/host/`) holt die neuen Images und startet neu. Einrichtung in [`deploy/INSTALL.md`](deploy/INSTALL.md), Abschnitt „Updates per Knopf“.
@@ -161,6 +163,7 @@ Die Schritt-für-Schritt-Anleitung für den Pi 5 mit Ubuntu 26.04 Server (Anzeig
 | 6 | 0.6.0 | Kamera (go2rtc) und Nachtruhe |
 | 7 | 0.7.0 | Update-Knopf und Logbuch |
 | 8 | 1.0.0 | Home Assistant: Modul „Zuhause“, Bildschirm aus bei Abwesenheit; Freigabe als Ersatz für SmartMirror2 |
+| 9 | 1.1.0 (geplant) | Modul „Musik“ aus Home Assistant, Module skalieren mit ihrer Region, Bring!-Buchstabenbilder, Admin-Änderungen nach ~5 s am Spiegel |
 
 ## Mitarbeit
 
