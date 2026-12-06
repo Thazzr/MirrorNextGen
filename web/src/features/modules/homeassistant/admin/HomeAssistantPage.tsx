@@ -231,7 +231,7 @@ function HomeAssistantForm({ saved }: { saved: HomeAssistantSettings }) {
           />
           <NumberInput
             label="Abfrageintervall"
-            description="Wie oft der Spiegel Home Assistant fragt (10 bis 300 Sekunden)."
+            description="Änderungen kommen über die Live-Verbindung sofort an. Zusätzlich fragt der Spiegel in diesem Abstand nach – als Rückfall, falls die Live-Verbindung nicht steht (10 bis 300 Sekunden)."
             suffix=" Sekunden"
             min={10}
             max={300}

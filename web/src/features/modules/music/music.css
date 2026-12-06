@@ -116,7 +116,7 @@
 .mirror-music__tile--klein .mirror-music__rooms i { font-size: calc(15 * var(--u)); }
 
 /* time bar */
-.mirror-music__progress { margin-top: auto; }
+.mirror-music__progress { margin-top: auto; padding-right: calc(5 * var(--u)); }
 .mirror-music__bar { background: #2a2a2a; border-radius: 999px; height: calc(3 * var(--u)); position: relative; }
 .mirror-music__tile--gross .mirror-music__bar { height: calc(4 * var(--u)); }
 .mirror-music__fill { background: #fff; border-radius: 999px; height: 100%; }

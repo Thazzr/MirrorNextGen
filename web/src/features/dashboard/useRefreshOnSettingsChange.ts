@@ -1,20 +1,11 @@
-import { useEffect, useRef } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useRefreshOnChange } from './useRefreshOnChange.ts'
+
+const allDashboardData = [['dashboard']] as const
 
 /**
  * Reloads all dashboard data as soon as the server's settings revision changes, so an admin change shows
- * up within one kiosk-state poll instead of after the slowest widget interval. The first defined value
- * is only remembered; undefined (not loaded, failed) neither counts as a change nor forgets the old value.
+ * up within one kiosk-state poll instead of after the slowest widget interval.
  */
 export function useRefreshOnSettingsChange(revision: string | undefined) {
-  const queryClient = useQueryClient()
-  const seen = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (revision === undefined) return
-    const previous = seen.current
-    seen.current = revision
-    if (previous !== undefined && previous !== revision) {
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-    }
-  }, [revision, queryClient])
+  useRefreshOnChange(revision, allDashboardData)
 }

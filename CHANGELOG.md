@@ -22,11 +22,16 @@ automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages gener
 - **homeassistant**: Heizungsstatus je Raum im Modul Zuhause
 - **homeassistant**: Warmwasser als Speicher mit Füllstand
 - **music**: Eine Wiedergabe quer mit Cover links und Text rechts
+- **homeassistant**: Änderungen aus Home Assistant live per WebSocket
 
 ### Changed
 
 - Gestaltung des Widgets „Zuhause“ in Projektregeln und README
 - Musik, Skalierung und schnelle Übernahme dokumentiert
+
+### Fixed
+
+- **music**: Zeitleiste rechts um 5 px einrücken
 
 ## [1.0.0] - 2026-12-06
 

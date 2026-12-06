@@ -77,7 +77,7 @@ Die Verwaltung liegt unter `/admin` und funktioniert am Handy wie am Rechner.
 - **Einstellungen:** Sie liegen in `<MIRROR_DATA_DIR>/settings.json`. Eine unlesbare oder fremde Datei wird als `settings.json.discarded-<Zeit>` beiseitegelegt, und der Server startet mit Standardwerten.
 - **Passwort vergessen:** Server stoppen, `admin.json` im Datenverzeichnis löschen, neu starten und neu einrichten.
 - **Module und Anordnung:** Der Spiegel besteht aus Modulen: Uhr, Wetter, Kamera, WLAN-QR-Code, je ein Modul pro Kalender-Bereich, Bring!, Zuhause und Musik. Unter „Anordnung“ legst du fest, welches Modul in welcher der fünf Regionen steht: oben links, oben rechts, Mitte, unten links, unten rechts. Was nicht eingeordnet ist, bleibt aus. Ein Modul wächst und schrumpft mit der Breite seiner Region (unten links 880 px, unten rechts 560 px).
-- **Übernahme am Spiegel:** Gespeicherte Änderungen erscheinen am Spiegel nach etwa 5 Sekunden.
+- **Übernahme am Spiegel:** Gespeicherte Änderungen erscheinen am Spiegel nach etwa 2 Sekunden.
 - **Wetter:** Es braucht einen OpenWeather-API-Key mit dem Abo „One Call API 3.0“ (1.000 Abrufe am Tag sind kostenlos).
 - **Kalender:**
   - Du trägst beliebig viele private iCal-Links ein (Google, iCloud, Outlook) und legst Bereiche an, entweder Terminlisten oder eine Schichtanzeige für den Dienstplan. Neue Bereiche erscheinen oben links.
@@ -88,7 +88,8 @@ Die Verwaltung liegt unter `/admin` und funktioniert am Handy wie am Rechner.
 - **Symbole:** eigene SVG- oder PNG-Dateien bis 256 KB. SVGs werden auf aktive Inhalte geprüft.
 - **Bring!:** Anmeldung mit E-Mail und Passwort deines Bring!-Kontos; die Liste wählst du aus. Am Spiegel erscheinen bis zu 18 Einträge. Hat ein Artikel kein eigenes Bild, zeigt der Spiegel Bring!s Buchstabenbild, sonst den Buchstaben als Text.
 - **Home Assistant (Modul „Zuhause“):**
-  - Der Spiegel liest alle 30 Sekunden einen Sensor aus Home Assistant (Vorgabe `sensor.spiegel`), nur lesend, mit dem Token eines eigenen HA-Benutzers ohne Admin-Rechte. Das Token bleibt auf dem Server.
+  - Der Spiegel liest einen Sensor aus Home Assistant (Vorgabe `sensor.spiegel`), nur lesend, mit dem Token eines eigenen HA-Benutzers ohne Admin-Rechte. Das Token bleibt auf dem Server.
+  - Änderungen kommen live: Der Spiegel abonniert den Sensor über die WebSocket-Schnittstelle von Home Assistant; ein neuer Titel oder ein Klingeln steht nach etwa 1–3 Sekunden am Spiegel. Klappt die Verbindung nicht, fragt er wie bisher im eingestellten Intervall (Vorgabe 30 Sekunden).
   - Am Spiegel erscheinen Hinweise (Alarm rot, wichtig gelb), Geschirrspüler und Backofen, das letzte Klingeln, die Raumtemperaturen mit Sollwert und Heizungsstatus (heizt, Boost, Handbetrieb mit Ende, aus, Fenster offen, Störung; „Abgesenkt – niemand zuhause“, wenn die Heizung abgesenkt ist) und das Warmwasser als Speicher mit Füllstand. Bei welcher Temperatur der Speicher leer bzw. voll aussieht, stellst du unter „Warmwasser“ ein (Vorgabe 20–60 °C). Was davon kommt, legt der Sensor in Home Assistant fest.
   - Mit „Bildschirm aus, wenn niemand zuhause“ geht der Monitor aus, solange Home Assistant Abwesenheit meldet. Ist Home Assistant nicht erreichbar, bleibt er an.
   - Einrichtung in [`deploy/INSTALL.md`](deploy/INSTALL.md), Abschnitt „Home Assistant“.

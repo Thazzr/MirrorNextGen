@@ -81,7 +81,7 @@ describe('DashboardPage kiosk state', () => {
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 
-  it('polls the kiosk state every five seconds', async () => {
+  it('polls the kiosk state every two seconds', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
     const api = mockApi({ 'GET /api/v1/kiosk/state': () => json({ rotation: 0, output: '', testPattern: false }) })
     renderWithProviders('/')
@@ -90,7 +90,11 @@ describe('DashboardPage kiosk state', () => {
     })
     expect(api.callsTo('GET /api/v1/kiosk/state')).toHaveLength(1)
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
+      await vi.advanceTimersByTimeAsync(1800)
+    })
+    expect(api.callsTo('GET /api/v1/kiosk/state')).toHaveLength(1)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
     })
     expect(api.callsTo('GET /api/v1/kiosk/state')).toHaveLength(2)
   })
