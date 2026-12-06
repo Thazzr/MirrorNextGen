@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { json, mockApi, problem } from '../../../test/mockApi.ts'
 import { layoutOf } from '../../../test/dashboardFixtures.ts'
@@ -22,9 +22,9 @@ async function settled(api: ReturnType<typeof setup>) {
   await new Promise((r) => setTimeout(r, 20))
 }
 
-/** Matches the row text exactly; the default matcher would collapse the no-break spaces. */
-const rowText = (text: string) =>
-  screen.findByText((_, el) => el?.classList.contains('mirror-home__text') === true && el.textContent === text)
+/** The row whose name element reads exactly `name`. */
+const rowOf = async (name: string) => (await screen.findByText(name)).closest('li') as HTMLElement
+const valueOf = (row: HTMLElement) => row.querySelector('.mirror-home__value') as HTMLElement
 
 const home = () => document.querySelector('.mirror-home')
 
@@ -72,40 +72,44 @@ describe('home assistant widget', () => {
   })
 
   it.each([
-    [{ state: 'running', endsAt: '2026-12-06T13:27:56+00:00' }, 'Geschirrspüler fertig um 14:27'],
-    [{ state: 'running', endsAt: '2026-12-06T13:27:56+00:00', progress: 24 }, `Geschirrspüler fertig um 14:27 · 24${NBSP}%`],
-    [{ state: 'running' }, 'Geschirrspüler läuft'],
-    [{ state: 'running', progress: 24 }, `Geschirrspüler läuft · 24${NBSP}%`],
-    [{ state: 'done' }, 'Geschirrspüler fertig'],
-  ])('shows the dishwasher %j as "%s"', async (dishwasher, text) => {
+    [{ state: 'running', endsAt: '2026-12-06T13:27:56+00:00' }, 'fertig um 14:27'],
+    [{ state: 'running', endsAt: '2026-12-06T13:27:56+00:00', progress: 24 }, `fertig um 14:27 · 24${NBSP}%`],
+    [{ state: 'running' }, 'läuft'],
+    [{ state: 'running', progress: 24 }, `läuft · 24${NBSP}%`],
+    [{ state: 'done' }, 'fertig'],
+  ])('shows the dishwasher %j with the value "%s"', async (dishwasher, value) => {
     setup({ ...base, dishwasher })
     renderWithProviders('/')
-    const row = (await rowText(text)).closest('li') as HTMLElement
+    const row = await rowOf('Geschirrspüler')
+    expect(valueOf(row).textContent).toBe(value)
     expect(row.querySelector('i')).toHaveClass('bi-water')
   })
 
   it.each([
-    [{ state: 'on', temperature: 179.6 }, `Backofen 180${NBSP}°C`],
-    [{ state: 'on' }, 'Backofen an'],
-    [{ state: 'hot' }, 'Backofen noch heiß'],
-  ])('shows the oven %j as "%s"', async (oven, text) => {
+    [{ state: 'on', temperature: 179.6 }, `180${NBSP}°C`],
+    [{ state: 'on' }, 'an'],
+    [{ state: 'hot' }, 'noch heiß'],
+  ])('shows the oven %j with the value "%s"', async (oven, value) => {
     setup({ ...base, oven })
     renderWithProviders('/')
-    const row = (await rowText(text)).closest('li') as HTMLElement
+    const row = await rowOf('Backofen')
+    expect(valueOf(row).textContent).toBe(value)
     expect(row.querySelector('i')).toHaveClass('bi-thermometer-high')
   })
 
   it('shows the doorbell time in the local zone', async () => {
     setup({ ...base, doorbellAt: '2026-12-06T09:33:10+00:00' })
     renderWithProviders('/')
-    const row = (await screen.findByText('Geklingelt um 10:33')).closest('li') as HTMLElement
+    const row = await rowOf('Geklingelt')
+    expect(within(row).getByText('um 10:33')).toBe(valueOf(row))
     expect(row.querySelector('i')).toHaveClass('bi-bell')
   })
 
   it('shows hot water rounded, plain when ready', async () => {
     setup({ ...base, hotWater: { ready: true, temperature: 46.6 } })
     renderWithProviders('/')
-    const row = (await rowText(`Warmwasser 47${NBSP}°C`)).closest('li') as HTMLElement
+    const row = await rowOf('Warmwasser')
+    expect(valueOf(row).textContent).toBe(`47${NBSP}°C`)
     expect(row.querySelector('i')).toHaveClass('bi-droplet')
     expect(row).not.toHaveClass('mirror-home__row--notready')
   })
@@ -113,8 +117,28 @@ describe('home assistant widget', () => {
   it('marks hot water that is not ready with the accent class', async () => {
     setup({ ...base, hotWater: { ready: false, temperature: 38 } })
     renderWithProviders('/')
-    const row = (await rowText(`Warmwasser 38${NBSP}°C · nicht bereit`)).closest('li') as HTMLElement
+    const row = await rowOf('Warmwasser')
+    expect(valueOf(row).textContent).toBe(`38${NBSP}°C · nicht bereit`)
     expect(row).toHaveClass('mirror-home__row--notready')
+  })
+
+  it('gives a hint no value and lets its text span the columns', async () => {
+    setup({ ...base, hints: [{ type: 'toner', level: 1, text: 'Toner Schwarz 0 %' }] })
+    renderWithProviders('/')
+    const text = await screen.findByText('Toner Schwarz 0 %')
+    expect(text).toHaveClass('mirror-home__text--wide')
+    const row = text.closest('li') as HTMLElement
+    expect(row.querySelector('.mirror-home__value')).toBeNull()
+    expect(row.querySelector('.mirror-home__name')).toBeNull()
+  })
+
+  it('shows the heading with data', async () => {
+    setup({ ...base, hints: [{ type: 'frost', level: 1, text: 'Hinweis' }] })
+    renderWithProviders('/')
+    await screen.findByText('Hinweis')
+    const heading = screen.getByRole('heading', { level: 2, name: 'Zuhause' })
+    expect(heading).toHaveClass('mirror-home__title')
+    expect(home()?.firstElementChild).toBe(heading)
   })
 
   it('hides hot water without a temperature, and the kitchen without data', async () => {
@@ -122,7 +146,7 @@ describe('home assistant widget', () => {
     renderWithProviders('/')
     await screen.findByText('Sichtbar')
     await settled(api)
-    expect(screen.queryByText(/Warmwasser/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Warmwasser')).not.toBeInTheDocument()
     expect(screen.queryByText(/Geschirrspüler|Backofen|Geklingelt/)).not.toBeInTheDocument()
   })
 
@@ -138,8 +162,16 @@ describe('home assistant widget', () => {
     })
     renderWithProviders('/')
     await screen.findByText('Hinweis')
-    const rows = [...document.querySelectorAll('.mirror-home__text')].map((e) => e.textContent)
-    expect(rows).toEqual(['Hinweis', 'Geschirrspüler fertig', 'Backofen noch heiß', 'Geklingelt um 10:33', `Warmwasser 50${NBSP}°C`])
+    const rows = [...document.querySelectorAll('.mirror-home__row')].map((row) =>
+      [...row.querySelectorAll('.mirror-home__text, .mirror-home__name, .mirror-home__value')].map((e) => e.textContent),
+    )
+    expect(rows).toEqual([
+      ['Hinweis'],
+      ['Geschirrspüler', 'fertig'],
+      ['Backofen', 'noch heiß'],
+      ['Geklingelt', 'um 10:33'],
+      ['Warmwasser', `50${NBSP}°C`],
+    ])
     const list = document.querySelector('.mirror-home__rows') as HTMLElement
     expect(list.nextElementSibling).toHaveClass('mirror-home__rooms')
   })
@@ -158,16 +190,104 @@ describe('home assistant widget', () => {
     renderWithProviders('/')
     await screen.findByText('Wohnzimmer')
     const room = (name: string) => screen.getByText(name).closest('li') as HTMLElement
-    expect(room('Wohnzimmer')).toHaveTextContent('21,2°')
+    expect(within(room('Wohnzimmer')).getByText('21,2°').tagName).toBe('STRONG')
     expect(room('Wohnzimmer').querySelector('i')).toBeNull()
-    expect(room('Bad')).toHaveTextContent('–')
-    expect(room('Küche')).toHaveTextContent('20,0°')
+    expect(within(room('Bad')).getByText('–').tagName).toBe('STRONG')
+    expect(within(room('Küche')).getByText('20,0°')).toBeInTheDocument()
     expect(room('Küche').querySelector('i')).toHaveClass('bi-window')
     expect(room('Küche').querySelector('i')).toHaveAttribute('aria-label', 'Fenster offen')
     expect(room('Büro').querySelector('i')).toHaveClass('bi-lightning-charge')
     expect(room('Büro').querySelector('i')).toHaveAttribute('title', 'Boost')
     expect(room('Flur').querySelector('i')).toHaveClass('bi-exclamation-triangle', 'mirror-home__room-status--fault')
     expect(room('Flur').querySelector('i')).toHaveAttribute('aria-label', 'Störung')
+  })
+
+  it('shows the target next to the current temperature, whole numbers without decimals', async () => {
+    setup({
+      ...base,
+      rooms: [
+        { name: 'Wohnzimmer', current: 23, target: 23 },
+        { name: 'Bad', current: 21.1, target: 18.5 },
+        { name: 'Flur', current: 20 },
+        { name: 'Büro', target: 19, status: 'boost' },
+      ],
+    })
+    renderWithProviders('/')
+    await screen.findByText('Wohnzimmer')
+    const room = (name: string) => screen.getByText(name).closest('li') as HTMLElement
+    expect(within(room('Wohnzimmer')).getByText('23,0°')).toBeInTheDocument()
+    expect(within(room('Wohnzimmer')).getByText('/ 23°').tagName).toBe('SMALL')
+    expect(within(room('Bad')).getByText('/ 18,5°')).toBeInTheDocument()
+    expect(room('Flur').querySelector('small')).toBeNull()
+    expect(room('Flur')).not.toHaveTextContent('/')
+    expect(within(room('Büro')).getByText('–')).toBeInTheDocument()
+    expect(within(room('Büro')).getByText('/ 19°')).toBeInTheDocument()
+    // The status symbol follows the target.
+    const temperature = room('Büro').querySelector('.mirror-home__room-temperature') as HTMLElement
+    expect(temperature.lastElementChild).toHaveClass('bi-lightning-charge')
+  })
+
+  it.each([
+    [6, '3'],
+    [5, '3'],
+    [4, '2'],
+    [3, '3'],
+    [2, '3'],
+    [1, '3'],
+  ])('lays %i rooms out in %s columns', async (count, columns) => {
+    setup({ ...base, rooms: Array.from({ length: count }, (_, i) => ({ name: `Raum ${i + 1}`, current: 20 })) })
+    renderWithProviders('/')
+    await screen.findByText('Raum 1')
+    const list = document.querySelector('.mirror-home__rooms') as HTMLElement
+    expect(list).toHaveAttribute('data-columns', columns)
+    expect(list.style.gridTemplateColumns).toBe(`repeat(${columns}, minmax(0px, 1fr))`) // jsdom serializes 0 as 0px
+  })
+
+  it('shows a real-world mix: six rooms, a toner notice, hot water', async () => {
+    const temps: [number, number][] = [[23.0, 23], [21.1, 18], [21.6, 20], [21.9, 19], [20.8, 18], [22.1, 22]]
+    setup({
+      ...base,
+      hints: [{ type: 'toner', level: 1, text: 'Toner Schwarz 0 %' }],
+      hotWater: { ready: true, temperature: 46 },
+      rooms: temps.map(([current, target], i) => ({ name: `Raum ${i + 1}`, current, target })),
+    })
+    renderWithProviders('/')
+    await screen.findByText('Toner Schwarz 0 %')
+    expect(document.querySelector('.mirror-home__rooms')).toHaveAttribute('data-columns', '3')
+    expect(document.querySelectorAll('.mirror-home__room')).toHaveLength(6)
+    const room2 = screen.getByText('Raum 2').closest('li') as HTMLElement
+    expect(within(room2).getByText('21,1°')).toBeInTheDocument()
+    expect(within(room2).getByText('/ 18°')).toBeInTheDocument()
+    const row = await rowOf('Warmwasser')
+    expect(valueOf(row).textContent).toBe(`46${NBSP}°C`)
+  })
+
+  it('rounds the dishwasher progress', async () => {
+    setup({ ...base, dishwasher: { state: 'running', progress: 24.6 } })
+    renderWithProviders('/')
+    expect(valueOf(await rowOf('Geschirrspüler')).textContent).toBe(`läuft · 25${NBSP}%`)
+  })
+
+  it('orders current, target and status in the temperature line', async () => {
+    setup({ ...base, rooms: [{ name: 'Büro', current: 22, target: 21, status: 'window' }] })
+    renderWithProviders('/')
+    await screen.findByText('Büro')
+    const span = document.querySelector('.mirror-home__room-temperature') as HTMLElement
+    expect(Array.from(span.children).map((c) => c.tagName)).toEqual(['STRONG', 'SMALL', 'I'])
+  })
+
+  it('renders no row list when there are only rooms', async () => {
+    setup({ ...base, rooms: [{ name: 'Bad', current: 22 }] })
+    renderWithProviders('/')
+    await screen.findByText('Bad')
+    expect(document.querySelector('.mirror-home__rows')).toBeNull()
+  })
+
+  it('renders no room list when there are only rows', async () => {
+    setup({ ...base, hints: [{ type: 'frost', level: 1, text: 'Hinweis' }] })
+    renderWithProviders('/')
+    await screen.findByText('Hinweis')
+    expect(document.querySelector('.mirror-home__rooms')).toBeNull()
   })
 
   it('renders nothing when not configured', async () => {
@@ -195,12 +315,14 @@ describe('home assistant widget', () => {
     setup({ configured: true, hints: [], rooms: [], error: 'Home Assistant ist nicht erreichbar.' })
     renderWithProviders('/')
     expect(await screen.findByText('Home Assistant ist nicht erreichbar.')).toHaveClass('mirror-error')
+    expect(screen.getByRole('heading', { level: 2, name: 'Zuhause' })).toHaveClass('mirror-home__title')
   })
 
   it('shows an error text when the request fails', async () => {
     setup(problem(500, 'Kaputt'))
     renderWithProviders('/')
     expect(await screen.findByText('Die Daten von Home Assistant konnten nicht geladen werden.')).toHaveClass('mirror-error')
+    expect(screen.getByRole('heading', { level: 2, name: 'Zuhause' })).toHaveClass('mirror-home__title')
   })
 
   it('leaves another widget in the region visible when home assistant fails', async () => {
