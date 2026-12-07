@@ -46,6 +46,8 @@ export function roomNote(badge: RoomBadge | undefined, target: number | undefine
     case 'off':
       return 'aus'
     case 'manual':
+      if (t && badge.until) return `Hand ${t} bis ${badge.until}`
+      if (t) return `Hand ${t}`
       return badge.until ? `Hand bis ${badge.until}` : 'Handbetrieb'
     case 'boost':
       return t ? `Boost auf ${t}` : 'Boost'

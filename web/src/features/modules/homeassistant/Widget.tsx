@@ -77,7 +77,7 @@ function ovenValue(o: NonNullable<DashboardHomeAssistant['oven']>): string {
   return o.temperature !== undefined ? `${Math.round(o.temperature)}${NBSP}°C` : 'an'
 }
 
-/** The device cards in the fixed order: dishwasher, oven, doorbell, hot water. */
+/** The devices in the fixed order: dishwasher, oven, doorbell, hot water. */
 function devicesOf(data: DashboardHomeAssistant): Device[] {
   const devices: Device[] = []
   if (data.dishwasher) devices.push(dishwasherDevice(data.dishwasher))
@@ -99,12 +99,12 @@ function devicesOf(data: DashboardHomeAssistant): Device[] {
   return devices
 }
 
-function DeviceCard({ device, wide }: { device: Device; wide: boolean }) {
+function DeviceCard({ device }: { device: Device }) {
   let value: ReactNode = device.value
   if (device.lead) value = <><small>{device.lead}</small> {device.value}</>
   if (device.trail) value = <>{device.value} <small className={device.trailClass}>{device.trail}</small></>
   return (
-    <li className={`mirror-home__device mirror-home__device--${device.key}${wide ? ' mirror-home__device--wide' : ''}`}>
+    <li className={`mirror-home__device mirror-home__device--${device.key}`}>
       <Ring icon={device.icon} share={device.share} color={device.color} />
       <span className="mirror-home__device-text">
         <span className="mirror-home__device-name">{device.name}</span>
@@ -171,20 +171,10 @@ export function HomeAssistantWidget() {
   return (
     <aside className="mirror-home" aria-label="Zuhause">
       <Title />
-      {data.hints.length > 0 && (
-        <ul className="mirror-home__hints">
-          {data.hints.map((hint, index) => (
-            <li key={`hint-${index}`} className={`mirror-home__hint mirror-home__hint--level${hint.level}`}>
-              <i className={`bi bi-${hintIcon(hint.type)}`} aria-hidden="true" />
-              <span>{hint.text}</span>
-            </li>
-          ))}
-        </ul>
-      )}
       {devices.length > 0 && (
         <ul className="mirror-home__devices">
-          {devices.map((device, index) => (
-            <DeviceCard key={device.key} device={device} wide={devices.length % 2 === 1 && index === devices.length - 1} />
+          {devices.map((device) => (
+            <DeviceCard key={device.key} device={device} />
           ))}
         </ul>
       )}
@@ -202,6 +192,16 @@ export function HomeAssistantWidget() {
         >
           {data.rooms.map((room, index) => (
             <Room key={`${room.name}-${index}`} room={room} />
+          ))}
+        </ul>
+      )}
+      {data.hints.length > 0 && (
+        <ul className="mirror-home__hints">
+          {data.hints.map((hint, index) => (
+            <li key={`hint-${index}`} className={`mirror-home__hint mirror-home__hint--level${hint.level}`}>
+              <span className="mirror-home__hint-icon"><i className={`bi bi-${hintIcon(hint.type)}`} aria-hidden="true" /></span>
+              <span className="mirror-home__hint-text">{hint.text}</span>
+            </li>
           ))}
         </ul>
       )}

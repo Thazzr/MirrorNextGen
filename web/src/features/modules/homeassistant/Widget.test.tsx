@@ -44,7 +44,7 @@ describe('home assistant widget', () => {
     vi.unstubAllGlobals()
   })
 
-  it('shows each hint as a pill with its type symbol', async () => {
+  it('shows each hint as a row with its type symbol', async () => {
     setup({ ...base, hints: [{ type: 'rauch', level: 3, text: 'Rauchmelder im Flur' }, { type: 'fenster', level: 1, text: 'Fenster offen' }] })
     renderWithProviders('/')
     const first = (await screen.findByText('Rauchmelder im Flur')).closest('li') as HTMLElement
@@ -203,7 +203,7 @@ describe('home assistant widget', () => {
       expect([...document.querySelectorAll('.mirror-home__device-name')].map((e) => e.textContent)).toEqual(['Geschirrspüler', 'Backofen', 'Geklingelt', 'Warmwasser'])
     })
 
-    it.each([[1], [2], [3], [4]])('spans both columns with the last card only for an odd count (%i cards)', async (count) => {
+    it.each([[1], [2], [3], [4]])('never spans a card over both columns (%i cards)', async (count) => {
       const all = {
         dishwasher: { state: 'done' },
         oven: { state: 'hot' },
@@ -215,8 +215,7 @@ describe('home assistant widget', () => {
       setup({ ...base, ...data })
       renderWithProviders('/')
       await vi.waitFor(() => expect(document.querySelectorAll('.mirror-home__device')).toHaveLength(count))
-      const wide = [...document.querySelectorAll('.mirror-home__device')].map((e) => e.classList.contains('mirror-home__device--wide'))
-      expect(wide).toEqual(Array.from({ length: count }, (_, i) => count % 2 === 1 && i === count - 1))
+      expect(document.querySelector('.mirror-home__device--wide')).toBeNull()
     })
   })
 
@@ -229,7 +228,7 @@ describe('home assistant widget', () => {
     expect(home()?.firstElementChild).toBe(heading)
   })
 
-  it('keeps the order hints, devices, setback line, then the room tiles', async () => {
+  it('keeps the order devices, setback line, rooms, then the hints last', async () => {
     setup({
       ...base,
       hints: [{ type: 'frost', level: 1, text: 'Hinweis' }],
@@ -241,7 +240,7 @@ describe('home assistant widget', () => {
     renderWithProviders('/')
     await screen.findByText('Hinweis')
     const parts = [...(home() as HTMLElement).children].map((e) => e.className)
-    expect(parts).toEqual(['mirror-home__title', 'mirror-home__hints', 'mirror-home__devices', 'mirror-home__setback', 'mirror-home__rooms'])
+    expect(parts).toEqual(['mirror-home__title', 'mirror-home__devices', 'mirror-home__setback', 'mirror-home__rooms', 'mirror-home__hints'])
   })
 
   describe('room tiles', () => {
@@ -282,8 +281,8 @@ describe('home assistant widget', () => {
     it.each([
       ['fault', { fault: true }, 'exclamation-triangle-fill', 'Störung', 'Störung'],
       ['window', { window: true }, 'wind', 'Fenster offen', 'Fenster offen'],
-      ['manual', { mode: 'manual', overrideUntil: '2026-12-06T20:30:00+01:00' }, 'hand-index', 'Handbetrieb bis 20:30', 'Hand bis 20:30'],
-      ['manual', { mode: 'manual' }, 'hand-index', 'Handbetrieb', 'Handbetrieb'],
+      ['manual', { mode: 'manual', overrideUntil: '2026-12-06T20:30:00+01:00' }, 'hand-index', 'Handbetrieb bis 20:30', 'Hand 22° bis 20:30'],
+      ['manual', { mode: 'manual' }, 'hand-index', 'Handbetrieb', 'Hand 22°'],
       ['boost', { boost: true }, 'chevron-double-up', 'Boost', 'Boost auf 22°'],
       ['heating', { heating: true }, 'fire', 'Heizt', 'heizt auf 22°'],
     ])('shows the status %s with symbol, note and kind classes (%#)', async (kind, patch, icon, label, note) => {

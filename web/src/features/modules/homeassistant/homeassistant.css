@@ -1,13 +1,14 @@
 /*
- * Home Assistant block as tiles: notice pills, device cards with a progress ring, room tiles. All sizes are CSS
- * pixels at the reference width 648; the zoom of the root scales them with the region.
+ * Home Assistant block without surfaces, like the calendar lists: only type, symbols and a progress ring on black.
+ * Order: devices, setback line, rooms, hints (last, so further hints push nothing down). All sizes are CSS pixels
+ * at the reference width 648; the zoom of the root scales them with the region. Blocks space themselves with
+ * margin-top, never with negative margins.
  */
 .mirror-home {
   background: transparent;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
   max-width: 100%;
   padding: 0 0 clamp(1rem,1.5vw,1.75rem);
   pointer-events: none;
@@ -25,65 +26,47 @@
   font-weight: 600;
   height: 41px;
   letter-spacing: .22rem;
-  margin: 0 0 6px;
+  margin: 0;
   padding-bottom: .28rem;
   text-transform: uppercase;
 }
-.mirror-home__hints { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; margin: 0; padding: 0; }
-.mirror-home__hint {
-  align-items: center;
-  background: rgba(255,255,255,.09);
-  border-radius: 24px;
-  box-sizing: border-box;
-  color: #fff;
-  display: inline-flex;
-  font-size: 21px;
-  font-weight: 500;
-  gap: 11px;
-  max-width: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding: 10px 20px 10px 15px;
-}
-.mirror-home__hint i { flex: none; font-size: 20px; line-height: 1; }
-.mirror-home__hint--level2 { background: rgba(246,183,60,.18); color: var(--mirror-accent); }
-.mirror-home__hint--level3 { background: rgba(255,107,92,.22); color: #ff6b5c; font-weight: 700; }
-.mirror-home__devices { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
-.mirror-home__device, .mirror-home__room {
-  background: rgba(255,255,255,.07);
-  border-radius: 24px;
-  box-sizing: border-box;
-  min-width: 0;
-}
-.mirror-home__device { align-items: center; display: flex; gap: 16px; padding: 18px 20px; }
-.mirror-home__device--wide { grid-column: 1 / -1; }
+.mirror-home__devices, .mirror-home__setback, .mirror-home__rooms, .mirror-home__hints { margin: 34px 0 0; }
+.mirror-home__title + .mirror-home__devices, .mirror-home__title + .mirror-home__setback,
+.mirror-home__title + .mirror-home__rooms, .mirror-home__title + .mirror-home__hints,
+.mirror-home__title + .mirror-error { margin-top: 24px; }
+.mirror-home__setback + .mirror-home__rooms { margin-top: 14px; }
+.mirror-home__devices { display: grid; gap: 26px 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; padding: 0; }
+.mirror-home__device { align-items: center; display: flex; gap: 18px; min-width: 0; }
 .mirror-home__ring { display: inline-block; flex: none; height: 66px; position: relative; width: 66px; }
 .mirror-home__ring svg { display: block; }
 .mirror-home__ring circle { fill: none; }
-.mirror-home__ring-track { stroke: rgba(255,255,255,.16); }
+.mirror-home__ring-track { stroke: rgba(255,255,255,.2); }
 .mirror-home__ring-arc { stroke-linecap: round; }
 .mirror-home__ring i { align-items: center; display: flex; font-size: 24px; inset: 0; justify-content: center; line-height: 1; position: absolute; }
 .mirror-home__device-text { min-width: 0; }
-.mirror-home__device-name { color: #d6d6d6; display: block; font-size: 19px; font-weight: 600; }
-.mirror-home__device-value { display: block; font-size: 30px; font-weight: 400; letter-spacing: -.01em; line-height: 1.1; margin-top: 4px; white-space: nowrap; }
-.mirror-home__device-value small { color: #b0b0b0; font-size: 19px; font-weight: 400; letter-spacing: 0; }
+.mirror-home__device-name { color: #fff; display: block; font-size: 21.6px; font-weight: 600; }
+.mirror-home__device-value { display: block; font-size: 34px; font-weight: 400; letter-spacing: -.02em; line-height: 1.1; margin-top: 2px; white-space: nowrap; }
+.mirror-home__device-value small { color: rgba(255,255,255,.78); font-size: 19.44px; font-weight: 600; letter-spacing: 0; }
 .mirror-home__device-value .mirror-home__device-note--warn { color: #7fc8ff; }
-.mirror-home__setback { align-items: center; color: #a8a8a8; display: flex; font-size: 19px; gap: 10px; margin: 0; }
-.mirror-home__rooms { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
-.mirror-home__room { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; }
-.mirror-home__room-top { align-items: center; display: flex; gap: 8px; justify-content: space-between; }
-.mirror-home__room-name { color: #e2e2e2; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mirror-home__room-status { flex: none; font-size: 20px; line-height: 1; }
+.mirror-home__setback { align-items: center; color: rgba(255,255,255,.78); display: flex; font-size: 19.44px; font-weight: 600; gap: 10px; }
+.mirror-home__rooms { display: grid; gap: 30px 24px; list-style: none; padding: 0; }
+.mirror-home__room { display: flex; flex-direction: column; min-width: 0; }
+.mirror-home__room-top { align-items: center; display: flex; gap: 10px; min-width: 0; }
+.mirror-home__room-name { color: #fff; font-size: 23.76px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mirror-home__room-status { flex: none; font-size: 21px; line-height: 1; }
 .mirror-home__room-status--fault { color: #ff6b5c; }
 .mirror-home__room-status--window { color: #7fc8ff; }
 .mirror-home__room-status--manual { color: #fff; }
 .mirror-home__room-status--boost, .mirror-home__room-status--heating { color: #ffa24c; }
-.mirror-home__room-temperature { font-size: 50px; font-weight: 300; letter-spacing: -.035em; line-height: 1.08; margin-top: 6px; white-space: nowrap; }
+.mirror-home__room-temperature { font-size: 50.4px; font-weight: 400; letter-spacing: -.04em; line-height: 1; margin-top: 12px; white-space: nowrap; }
 .mirror-home__room-temperature--dim { opacity: .5; }
-.mirror-home__room-note { color: #a8a8a8; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mirror-home__room-note { color: rgba(255,255,255,.78); font-size: 19.44px; font-weight: 600; margin-top: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mirror-home__room-note--fault { color: #ff6b5c; }
 .mirror-home__room-note--window { color: #7fc8ff; }
 .mirror-home__room-note--boost, .mirror-home__room-note--heating { color: #ffa24c; }
-.mirror-home__room--fault { background: linear-gradient(150deg, rgba(255,107,92,.24), rgba(255,255,255,.06) 65%); }
-.mirror-home__room--window { background: linear-gradient(150deg, rgba(127,200,255,.22), rgba(255,255,255,.06) 65%); }
-.mirror-home__room--boost, .mirror-home__room--heating { background: linear-gradient(150deg, rgba(255,162,76,.26), rgba(255,255,255,.06) 65%); }
+.mirror-home__hints { display: flex; flex-direction: column; gap: 4px; list-style: none; padding: 0; }
+.mirror-home__hint { align-items: flex-start; color: #fff; display: flex; gap: 18px; min-width: 0; }
+.mirror-home__hint-icon { align-items: center; display: flex; flex: none; font-size: 25px; height: 43px; justify-content: center; line-height: 1; width: 43px; }
+.mirror-home__hint-text { align-items: center; display: flex; font-size: 24px; font-weight: 600; letter-spacing: .02rem; min-height: 43px; min-width: 0; overflow-wrap: anywhere; }
+.mirror-home__hint--level2 { color: var(--mirror-accent); }
+.mirror-home__hint--level3 { color: #ff6b5c; }

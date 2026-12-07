@@ -25,6 +25,7 @@ automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages gener
 - **homeassistant**: Änderungen aus Home Assistant live per WebSocket
 - **homeassistant**: Zuhause als Kacheln mit Geräte-Ringen und Raum-Status
 - **music**: Ambient-Karten mit Cover-Hintergrund, Album und Restzeit
+- **homeassistant**: Zuhause ohne Flächen, Hinweise unten, Soll bei Handbetrieb
 
 ### Changed
 
