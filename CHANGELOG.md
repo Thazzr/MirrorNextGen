@@ -36,6 +36,7 @@ automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages gener
 ### Fixed
 
 - **music**: Zeitleiste rechts um 5 px einrücken
+- **calendar**: Laufender Ganztagstermin heißt „Heute“ statt „Noch 1 Tag“
 
 ## [1.0.0] - 2026-12-06
 
