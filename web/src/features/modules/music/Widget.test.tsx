@@ -93,8 +93,7 @@ describe('music widget', () => {
     expect(tile.querySelector('h3')).toHaveTextContent('Lied A')
     expect(tile).toHaveTextContent('Band A')
     expect(tile.querySelector('.mirror-music__rooms')).toHaveTextContent('Küche · Bad')
-    expect(tile.querySelector('.bi-volume-up')).toBeInTheDocument()
-    expect(times(tile)).toEqual(['1:00', '4:48'])
+    expect(times(tile)).toEqual(['1:00', '\u22123:48'])
     expect((tile.querySelector('.mirror-music__fill') as HTMLElement).style.width).toBe('20.8333%')
   })
 
@@ -105,7 +104,7 @@ describe('music widget', () => {
     expect(tiles()[1].querySelector('h3')).toHaveTextContent('Lied B')
     expect(tiles()[1]).toHaveTextContent('Band B')
     expect(tiles()[1].querySelector('.mirror-music__rooms')).toHaveTextContent('Bad')
-    expect(times(tiles()[1])).toEqual(['2:00', '4:48'])
+    expect(times(tiles()[1])).toEqual(['2:00', '\u22122:48'])
   })
 
   it('gives the first of three the wide tile and the others small ones, in the order delivered', async () => {
@@ -191,7 +190,9 @@ describe('music widget', () => {
     const [tile] = tiles()
     expect(tile.querySelector('.mirror-music__live')).toHaveTextContent('LIVE')
     expect(tile.querySelector('.mirror-music__since')).toHaveTextContent('seit 08:30')
-    expect(tile).toHaveTextContent('Radio · Apple Music')
+    // Wide form: the meta line already names the source, so the artist line is only "Radio".
+    expect(tile.querySelector('.mirror-music__artist')).toHaveTextContent(/^Radio$/)
+    expect(tile.querySelector('.mirror-music__meta')).toHaveTextContent('Apple Music')
     expect(tile.querySelector('.mirror-music__bar')).toBeNull()
     expect(tile.querySelector('.mirror-music__times')).toBeNull()
   })
@@ -258,14 +259,27 @@ describe('music widget', () => {
   })
 
   it.each([
-    [756, 720, 720, 1],
     [1440, 720, 720, 1],
-    [560, 720, 560, 560 / 720],
     [756, 600, 600, 600 / 720],
-  ])('is as high as the region is wide with several playbacks, at most maxHeight (width %i, max %i)', async (width, maxHeight, height, scale) => {
-    setup(dashboard([track(), track({ title: 'Lied B' })], { maxHeight }))
+  ])('is as high as the region is wide with three playbacks, at most maxHeight (width %i, max %i)', async (width, maxHeight, height, scale) => {
+    setup(dashboard([track(), track({ title: 'Lied B' }), track({ title: 'Lied C' })], { maxHeight }))
     await renderWidget(width)
     expect(root().style.height).toBe(`${height}px`)
+    expect(Number(root().style.getPropertyValue('--s'))).toBeCloseTo(scale)
+    const area = document.querySelector<HTMLElement>('.mirror-music__tiles')!
+    expect(parseFloat(area.style.height)).toBeCloseTo(height - 57 * scale)
+  })
+
+  it.each([
+    [756, 720, 646, 1],
+    [560, 720, (57 + 261) * (560 / 720) + ((560 - 32 * (560 / 720)) / 2 - 34 * (560 / 720)), 560 / 720],
+    // The square wins when the content would be higher than it.
+    [1440, 720, 720, 1],
+    [756, 600, 600, 600 / 720],
+  ])('is only as high as the content needs with two playbacks, never above the square (width %i, max %i)', async (width, maxHeight, height, scale) => {
+    setup(dashboard([track(), track({ title: 'Lied B' })], { maxHeight }))
+    await renderWidget(width)
+    expect(parseFloat(root().style.height)).toBeCloseTo(height)
     expect(Number(root().style.getPropertyValue('--s'))).toBeCloseTo(scale)
     const area = document.querySelector<HTMLElement>('.mirror-music__tiles')!
     expect(parseFloat(area.style.height)).toBeCloseTo(height - 57 * scale)
@@ -275,24 +289,24 @@ describe('music widget', () => {
     [756, 720, 1],
     [560, 720, 560 / 720],
     [756, 500, 500 / 720],
-  ])('lies across with one playback: 57 + 340 high, scaled (width %i, max %i)', async (width, maxHeight, scale) => {
+  ])('lies across with one playback: 57 + 328 high, scaled (width %i, max %i)', async (width, maxHeight, scale) => {
     setup(dashboard([track()], { maxHeight }))
     await renderWidget(width)
-    expect(parseFloat(root().style.height)).toBeCloseTo((57 + 340) * scale)
+    expect(parseFloat(root().style.height)).toBeCloseTo((57 + 328) * scale)
     expect(Number(root().style.getPropertyValue('--s'))).toBeCloseTo(scale)
     const area = document.querySelector<HTMLElement>('.mirror-music__tiles')!
-    expect(parseFloat(area.style.height)).toBeCloseTo(340 * scale)
+    expect(parseFloat(area.style.height)).toBeCloseTo(328 * scale)
     expect(tiles()[0].style.width).toBe(`${width}px`)
-    expect(parseFloat(tiles()[0].style.height)).toBeCloseTo(340 * scale)
+    expect(parseFloat(tiles()[0].style.height)).toBeCloseTo(328 * scale)
   })
 
-  it('shows exactly 397 px for one playback in a 756 px region', async () => {
+  it('shows exactly 385 px for one playback in a 756 px region', async () => {
     setup(dashboard([track()]))
     await renderWidget(756)
-    expect(root().style.height).toBe('397px')
+    expect(root().style.height).toBe('385px')
   })
 
-  it('puts the cover beside a column of rooms, title, artist and time bar in the large tile', async () => {
+  it('puts the cover beside a column of meta line, title, artist and time bar in the large tile', async () => {
     setup(dashboard([track()]))
     await renderWidget()
     const tile = tiles()[0]
@@ -301,7 +315,7 @@ describe('music widget', () => {
     expect(column).toHaveClass('mirror-music__column')
     expect(column.querySelector('.mirror-music__cover')).toBeNull()
     expect([...column.children].map((c) => c.className)).toEqual([
-      'mirror-music__rooms',
+      'mirror-music__meta',
       'mirror-music__title',
       'mirror-music__artist',
       'mirror-music__progress',
@@ -313,7 +327,7 @@ describe('music widget', () => {
     await renderWidget()
     const column = tiles()[0].querySelector('.mirror-music__column')!
     expect([...column.children].map((c) => c.className)).toEqual([
-      'mirror-music__rooms',
+      'mirror-music__meta',
       'mirror-music__title',
       'mirror-music__artist',
       'mirror-music__live',
@@ -323,7 +337,7 @@ describe('music widget', () => {
   it('falls back to 720 until the region is measured', async () => {
     setup(dashboard([track()], { maxHeight: 2560 }))
     await renderWidget(null)
-    expect(root().style.height).toBe('397px')
+    expect(root().style.height).toBe('385px')
     expect(tiles()[0].style.width).toBe('720px')
   })
 
@@ -389,6 +403,106 @@ describe('music widget', () => {
     expect(tiles()[0].querySelector('.bi-music-note-beamed')).toBeInTheDocument()
   })
 
+  const backdrop = (tile: HTMLElement) => tile.querySelector<HTMLElement>('.mirror-music__backdrop')
+
+  it('draws the blurred cover as the card background with the same URL, and a neutral card without cover', async () => {
+    setup(dashboard([track({ hasCover: true, coverId: 'abc 1' }), track({ title: 'Ohne' })]))
+    await renderWidget()
+    const [first, second] = tiles()
+    const url = '/api/v1/dashboard/music/cover/abc%201'
+    expect(backdrop(first)!.style.backgroundImage).toContain(url)
+    expect(first.querySelector('img')).toHaveAttribute('src', url)
+    expect(first).not.toHaveClass('mirror-music__tile--plain')
+    expect(backdrop(second)).toBeNull()
+    expect(second).toHaveClass('mirror-music__tile--plain')
+  })
+
+  it('drops the background and turns neutral when the cover does not load', async () => {
+    setup(dashboard([track({ hasCover: true, coverId: 'x' })]))
+    await renderWidget()
+    const [tile] = tiles()
+    expect(backdrop(tile)).not.toBeNull()
+    fireEvent.error(tile.querySelector('img')!)
+    expect(backdrop(tile)).toBeNull()
+    expect(tile).toHaveClass('mirror-music__tile--plain')
+  })
+
+  it('shows rooms joined by dots and, in the large tile, the source as text with its symbol', async () => {
+    setup(dashboard([track({ source: 'Spotify' })]))
+    await renderWidget()
+    const meta = tiles()[0].querySelector('.mirror-music__meta')!
+    expect(meta.querySelector('.mirror-music__rooms')).toHaveTextContent('Küche · Bad')
+    expect(meta.querySelector('.mirror-music__source')).toHaveTextContent('Spotify')
+    expect(meta.querySelector('.bi-spotify')).toBeInTheDocument()
+  })
+
+  it('shows only the source symbol in a tall tile and none for an unknown source', async () => {
+    setup(dashboard([track({ source: 'Spotify' }), track({ source: 'Plattenspieler' })]))
+    await renderWidget()
+    const [a, b] = tiles()
+    expect(a.querySelector('.mirror-music__meta .bi-spotify')).toBeInTheDocument()
+    expect(a.querySelector('.mirror-music__meta')).not.toHaveTextContent('Spotify')
+    expect(b.querySelector('.mirror-music__meta i[class*="bi-"]:not(.bi-pause-fill)')).toBeNull()
+    expect(b.querySelector('.mirror-music__meta')).not.toHaveTextContent('Plattenspieler')
+  })
+
+  it('shows the source text for an unknown source in the large tile, without a symbol', async () => {
+    setup(dashboard([track({ source: 'Plattenspieler' })]))
+    await renderWidget()
+    const source = tiles()[0].querySelector('.mirror-music__source')!
+    expect(source).toHaveTextContent('Plattenspieler')
+    expect(source.querySelector('i')).toBeNull()
+  })
+
+  it('shows moving bars while playing and a pause symbol, dimmed, when paused', async () => {
+    setup(dashboard([track(), track({ state: 'paused' })]))
+    await renderWidget()
+    const [playing, paused] = tiles()
+    expect(playing.querySelectorAll('.mirror-music__eq span')).toHaveLength(4)
+    expect(playing.querySelector('.bi-pause-fill')).toBeNull()
+    expect(paused.querySelector('.mirror-music__eq')).toBeNull()
+    expect(paused.querySelector('.bi-pause-fill')).toBeInTheDocument()
+    expect(paused).toHaveClass('mirror-music__tile--paused')
+    expect(playing).not.toHaveClass('mirror-music__tile--paused')
+  })
+
+  it('shows the album in the large, tall and wide tiles, but not in small ones nor for radio', async () => {
+    const withAlbum = (n: number) => Array.from({ length: n }, (_, i) => track({ title: `T${i}`, album: `Album ${i}` }))
+    for (const [count, forms] of [
+      [1, ['gross']],
+      [2, ['hoch', 'hoch']],
+      [3, ['breit', 'klein', 'klein']],
+    ] as const) {
+      setup(dashboard(withAlbum(count)))
+      const view = await renderWidget()
+      expect(tiles().map((t) => [t.dataset.form, t.querySelector('.mirror-music__album') !== null])).toEqual(
+        forms.map((f) => [f, f !== 'klein']),
+      )
+      view.unmount()
+    }
+    setup(dashboard([track({ kind: 'live', album: 'Album', duration: undefined })]))
+    await renderWidget()
+    expect(tiles()[0].querySelector('.mirror-music__album')).toBeNull()
+  })
+
+  it('shows elapsed and remaining time with a real minus sign and no knob', async () => {
+    setup(dashboard([track({ duration: 216, position: 14, positionAt: undefined })]))
+    await renderWidget()
+    expect(times(tiles()[0])).toEqual(['0:14', '\u22123:22'])
+    expect(tiles()[0].querySelector('.mirror-music__knob')).toBeNull()
+  })
+
+  it('is (57 + 328) x s high with one playback and the content height with two (at most min(width, maxHeight))', async () => {
+    setup(dashboard([track()], { maxHeight: 2560 }))
+    const one = await renderWidget(756)
+    expect(parseFloat(root().style.height)).toBeCloseTo((385 * 756) / 720)
+    one.unmount()
+    setup(dashboard([track(), track({ title: 'B' })], { maxHeight: 2560 }))
+    await renderWidget(560)
+    const s = 560 / 720
+    expect(parseFloat(root().style.height)).toBeCloseTo((57 + 261) * s + ((560 - 32 * s) / 2 - 34 * s))
+  })
+
   it('belongs to the dashboard queries, so a dashboard-wide invalidation reloads it', async () => {
     expect(dashboardMusicQueryKey[0]).toBe('dashboard')
     const api = setup(dashboard([track()]))
@@ -399,5 +513,59 @@ describe('music widget', () => {
     })
     await settle()
     expect(api.callsTo('GET /api/v1/dashboard/music')).toHaveLength(2)
+  })
+
+  it('names the source in the artist line of the narrow forms ("Radio · Quelle"), without source just "Radio"', async () => {
+    const live = (title: string, source?: string) => track({ kind: 'live', title, artist: undefined, source, duration: undefined })
+    setup(dashboard([live('A', 'Apple Music'), live('B')]))
+    await renderWidget()
+    const [a, b] = tiles()
+    expect(a.dataset.form).toBe('hoch')
+    expect(a.querySelector('.mirror-music__artist')).toHaveTextContent(/^Radio · Apple Music$/)
+    expect(a.querySelector('.mirror-music__meta')).not.toHaveTextContent('Apple Music')
+    expect(b.querySelector('.mirror-music__artist')).toHaveTextContent(/^Radio$/)
+  })
+
+  it('separates rooms and source with " · " only when rooms exist', async () => {
+    setup(dashboard([track({ source: 'Spotify' })]))
+    const first = await renderWidget()
+    const meta = tiles()[0]
+    expect(meta.querySelector('.mirror-music__source')!.textContent).toBe(' · Spotify')
+    first.unmount()
+
+    setup(dashboard([track({ source: 'Spotify', rooms: [] })]))
+    await renderWidget()
+    expect(tiles()[0].querySelector('.mirror-music__source')!.textContent).toBe('Spotify')
+    expect(tiles()[0].querySelector('.mirror-music__rooms')).toBeNull()
+  })
+
+  it('shows the source text in the wide form, but only the symbol in the small forms', async () => {
+    setup(dashboard([track({ source: 'Spotify' }), track({ source: 'Spotify' }), track({ source: 'Spotify' })]))
+    await renderWidget()
+    const [a, b, c] = tiles()
+    expect(a.dataset.form).toBe('breit')
+    expect(a.querySelector('.mirror-music__source')).toHaveTextContent('Spotify')
+    for (const small of [b, c]) {
+      expect(small.dataset.form).toBe('klein')
+      expect(small.querySelector('.mirror-music__source')).toBeNull()
+      expect(small.querySelector('.mirror-music__source-icon')).toBeInTheDocument()
+    }
+  })
+
+  it('renders no source element without a source', async () => {
+    setup(dashboard([track({ source: undefined })]))
+    await renderWidget()
+    expect(tiles()[0].dataset.form).toBe('gross')
+    expect(tiles()[0].querySelector('.mirror-music__source')).toBeNull()
+  })
+
+  it('shows plain "Radio" in the artist line of the wide form and names the source in the meta line', async () => {
+    const live = track({ kind: 'live', artist: undefined, source: 'SWR3', duration: undefined })
+    setup(dashboard([live, track(), track()]))
+    await renderWidget()
+    const a = tiles()[0]
+    expect(a.dataset.form).toBe('breit')
+    expect(a.querySelector('.mirror-music__artist')!.textContent).toBe('Radio')
+    expect(a.querySelector('.mirror-music__meta')).toHaveTextContent('SWR3')
   })
 })
