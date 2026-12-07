@@ -33,6 +33,11 @@ func TimeLabel(allDay bool) string {
 
 // FormatRelativeTime describes when an event happens relative to now, in
 // local calendar days of loc (so a DST day does not skew the difference).
+//
+// Ongoing events: an all-day event that ends with today is "Heute", one with
+// more days left "Noch N Tage". A timed event with less than 24 hours left
+// shows hours or minutes (also past midnight), with 24 hours or more the
+// remaining calendar days.
 func FormatRelativeTime(start, end time.Time, allDay bool, now time.Time, loc *time.Location) string {
 	if loc == nil {
 		loc = time.UTC
@@ -41,8 +46,14 @@ func FormatRelativeTime(start, end time.Time, allDay bool, now time.Time, loc *t
 
 	if !start.After(now) && now.Before(end) {
 		remaining := end.Sub(now)
-		if dayCount(now, end) > 0 {
-			days := dayCount(now, end)
+		days := dayCount(now, end)
+		if allDay && days <= 1 {
+			// The event ends with today (end is tomorrow 00:00).
+			return "Heute"
+		}
+		// A timed event with less than a day left reads in hours or
+		// minutes, even when its end lies after midnight.
+		if days > 0 && (allDay || remaining >= 24*time.Hour) {
 			if days == 1 {
 				return "Noch 1 Tag"
 			}
