@@ -4,15 +4,18 @@ import { useRegionWidth } from '../../dashboard/regionWidth.ts'
 import { dashboardMusicQueryKey, fetchDashboardMusic, type MusicItem } from './api.ts'
 import { layout, type TileForm, type TileRect } from './layout.ts'
 import { formatTime, progress } from './progress.ts'
+import { sourceIcon } from './source.ts'
 import './music.css'
 
 const FALLBACK_WIDTH = 720
 // Reference size of the design: every measure is given for 720 x 720 and scaled by height / 720.
 const REFERENCE = 720
 const HEAD = 57
-// One playback lies across: the tile area is only as high as the cover.
-const SINGLE_COVER = 340
+// One playback lies across: the card is as high as the cover (286) plus its padding (2 x 21).
+const SINGLE_CARD = 328
 const GAP = 32
+// Two playbacks stand side by side: below the square cover the text block and time bar need this much (incl. padding).
+const PAIR_TEXT = 261
 const DEFAULT_REFRESH_MS = 30_000
 
 const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
@@ -20,16 +23,11 @@ const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-dig
 /** Playing, with a duration and a track: the only tiles whose time moves on its own. */
 const ticks = (item: MusicItem) => item.state === 'playing' && item.kind === 'track' && item.duration !== undefined
 
-function Cover({ item }: { item: MusicItem }) {
-  const [failed, setFailed] = useState(false)
+function Cover({ url, onError }: { url: string | undefined; onError: () => void }) {
   return (
     <div className="mirror-music__cover">
-      {item.hasCover && item.coverId && !failed ? (
-        <img
-          src={`/api/v1/dashboard/music/cover/${encodeURIComponent(item.coverId)}`}
-          alt=""
-          onError={() => setFailed(true)}
-        />
+      {url ? (
+        <img src={url} alt="" onError={onError} />
       ) : (
         <div className="mirror-music__placeholder">
           <i className="bi bi-music-note-beamed" aria-hidden="true" />
@@ -39,28 +37,56 @@ function Cover({ item }: { item: MusicItem }) {
   )
 }
 
-function Rooms({ rooms }: { rooms: string[] }) {
-  if (rooms.length === 0) return null
+/** Four moving bars while playing, a pause symbol otherwise. */
+function Indicator({ state }: { state: MusicItem['state'] }) {
+  if (state === 'paused') return <i className="bi bi-pause-fill mirror-music__state" aria-hidden="true" />
   return (
-    <p className="mirror-music__rooms">
-      <i className="bi bi-volume-up" aria-hidden="true" />
-      <span>{rooms.join(' · ')}</span>
+    <span className="mirror-music__eq mirror-music__state" aria-hidden="true">
+      <span />
+      <span />
+      <span />
+      <span />
+    </span>
+  )
+}
+
+/** Indicator, rooms and (wide forms) the source as text; narrow forms only show the source symbol. */
+function Meta({ item, form }: { item: MusicItem; form: TileForm }) {
+  const icon = sourceIcon(item.source)
+  const withText = (form === 'gross' || form === 'breit') && !!item.source
+  const rooms = item.rooms.join(' · ')
+  return (
+    <p className="mirror-music__meta">
+      <Indicator state={item.state} />
+      {rooms && <span className="mirror-music__rooms">{rooms}</span>}
+      {withText ? (
+        <span className="mirror-music__source">
+          {rooms && ' · '}
+          {icon && <i className={`bi bi-${icon}`} aria-hidden="true" />}
+          {item.source}
+        </span>
+      ) : (
+        icon && <i className={`bi bi-${icon} mirror-music__source-icon`} aria-hidden="true" />
+      )}
     </p>
   )
 }
 
-function artistOf(item: MusicItem): string | undefined {
+function artistOf(item: MusicItem, withSource: boolean): string | undefined {
   if (item.artist) return item.artist
-  if (item.kind === 'live') return item.source ? `Radio · ${item.source}` : 'Radio'
+  // The wide forms already name the source in the meta line.
+  if (item.kind === 'live') return item.source && !withSource ? `Radio · ${item.source}` : 'Radio'
   return undefined
 }
 
-function Text({ item }: { item: MusicItem }) {
-  const artist = artistOf(item)
+function Text({ item, form }: { item: MusicItem; form: TileForm }) {
+  const artist = artistOf(item, form === 'gross' || form === 'breit')
+  const album = form !== 'klein' && item.kind !== 'live' ? item.album : undefined
   return (
     <>
       <h3 className="mirror-music__title">{item.title || 'Unbekannter Titel'}</h3>
       {artist && <p className="mirror-music__artist">{artist}</p>}
+      {album && <p className="mirror-music__album">{album}</p>}
     </>
   )
 }
@@ -82,11 +108,10 @@ function Foot({ item, now }: { item: MusicItem; now: number }) {
     <div className="mirror-music__progress">
       <div className="mirror-music__bar">
         <div className="mirror-music__fill" style={{ width: `${share}%` }} />
-        <div className="mirror-music__knob" style={{ left: `${share}%` }} />
       </div>
       <div className="mirror-music__times">
         <span className="mirror-music__elapsed">{formatTime(seconds)}</span>
-        <span className="mirror-music__total">{formatTime(item.duration)}</span>
+        <span className="mirror-music__remaining">{`−${formatTime(item.duration - seconds)}`}</span>
       </div>
     </div>
   )
@@ -94,41 +119,47 @@ function Foot({ item, now }: { item: MusicItem; now: number }) {
 
 function Tile({ item, rect, now }: { item: MusicItem; rect: TileRect; now: number }) {
   const form: TileForm = rect.form
+  const [failed, setFailed] = useState(false)
+  const url =
+    item.hasCover && item.coverId && !failed ? `/api/v1/dashboard/music/cover/${encodeURIComponent(item.coverId)}` : undefined
   const style: CSSProperties = { left: rect.x, top: rect.y, width: rect.w, height: rect.h }
-  const cover = <Cover item={item} />
+  const cover = <Cover url={url} onError={() => setFailed(true)} />
+  const meta = <Meta item={item} form={form} />
+  const text = <Text item={item} form={form} />
+  const foot = <Foot item={item} now={now} />
   let body
   if (form === 'gross') {
     body = (
       <>
         {cover}
         <div className="mirror-music__column">
-          <Rooms rooms={item.rooms} />
-          <Text item={item} />
-          <Foot item={item} now={now} />
+          {meta}
+          {text}
+          {foot}
         </div>
       </>
     )
   } else if (form === 'hoch') {
     body = (
       <>
-        <div className="mirror-music__cover-box" style={{ width: `min(${rect.w}px, calc(344 * var(--u)))` }}>
+        <div className="mirror-music__cover-box" style={{ width: `calc(${rect.w}px - 34 * var(--u))` }}>
           {cover}
         </div>
-        <Rooms rooms={item.rooms} />
-        <Text item={item} />
-        <Foot item={item} now={now} />
+        {meta}
+        {text}
+        {foot}
       </>
     )
   } else if (form === 'breit') {
     body = (
       <>
-        <div className="mirror-music__cover-box" style={{ width: `min(${rect.h}px, calc(304 * var(--u)))` }}>
+        <div className="mirror-music__cover-box" style={{ width: `min(calc(${rect.h}px - 34 * var(--u)), calc(286 * var(--u)))` }}>
           {cover}
         </div>
         <div className="mirror-music__column">
-          <Rooms rooms={item.rooms} />
-          <Text item={item} />
-          <Foot item={item} now={now} />
+          {meta}
+          {text}
+          {foot}
         </div>
       </>
     )
@@ -137,20 +168,24 @@ function Tile({ item, rect, now }: { item: MusicItem; rect: TileRect; now: numbe
       <>
         <div className="mirror-music__top">
           {cover}
-          <Rooms rooms={item.rooms} />
+          {meta}
         </div>
-        <Text item={item} />
-        <Foot item={item} now={now} />
+        {text}
+        {foot}
       </>
     )
   }
+  const classes = ['mirror-music__tile', `mirror-music__tile--${form}`]
+  if (!url) classes.push('mirror-music__tile--plain')
+  if (item.state === 'paused') classes.push('mirror-music__tile--paused')
   return (
-    <article
-      className={`mirror-music__tile mirror-music__tile--${form}${item.state === 'paused' ? ' mirror-music__tile--paused' : ''}`}
-      data-form={form}
-      data-state={item.state}
-      style={style}
-    >
+    <article className={classes.join(' ')} data-form={form} data-state={item.state} style={style}>
+      {url && (
+        <>
+          <div className="mirror-music__backdrop" style={{ backgroundImage: `url("${url}")` }} />
+          <div className="mirror-music__shade" />
+        </>
+      )}
       {body}
     </article>
   )
@@ -187,7 +222,13 @@ export function MusicWidget() {
   const squareHeight = Math.min(width, maxHeight)
   const scale = squareHeight / REFERENCE
   const single = data?.items.length === 1
-  const height = single ? (HEAD + SINGLE_COVER) * scale : squareHeight
+  let height = squareHeight
+  if (single) height = (HEAD + SINGLE_CARD) * scale
+  else if (data?.items.length === 2) {
+    // Cover (card width minus padding) plus the text block: as high as the content needs, never above the square.
+    const cardWidth = (width - GAP * scale) / 2
+    height = Math.min(squareHeight, HEAD * scale + (cardWidth - 34 * scale) + PAIR_TEXT * scale)
+  }
   const rootStyle = { height, '--s': String(scale), '--u': `${scale}px` } as CSSProperties
 
   if (!data) {

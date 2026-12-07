@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   dashboardHomeAssistantQueryKey,
@@ -6,22 +6,70 @@ import {
   type DashboardHomeAssistant,
   type HomeAssistantRoom,
 } from './api.ts'
-import { hintIcon, rowIcons } from './icons.ts'
-import { roomBadge } from './roomBadge.ts'
+import { deviceIcons, hintIcon } from './icons.ts'
+import { roomBadge, roomNote } from './roomBadge.ts'
 import './homeassistant.css'
 
-const NBSP = ' '
+const NBSP = ' '
 const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
 const roomTemperature = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const targetTemperature = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
 
-type Row = { key: string; icon: string; name?: string; value?: string; text?: string; className?: string }
+// Ring geometry in CSS pixels at the reference width.
+const RING_SIZE = 66
+const RING_STROKE = 6
+const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 
-function dishwasherValue(d: NonNullable<DashboardHomeAssistant['dishwasher']>): string {
-  if (d.state === 'done') return 'fertig'
-  let text = d.endsAt ? `fertig um ${clock.format(new Date(d.endsAt))}` : 'läuft'
-  if (d.progress !== undefined) text += ` · ${Math.round(d.progress)}${NBSP}%`
-  return text
+/** A progress ring with an icon in the middle; without a share it shows only the track. */
+function Ring({ icon, share, color }: { icon: string; share?: number; color?: string }) {
+  const arc = share !== undefined ? Math.min(1, Math.max(0, share)) : 0
+  const middle = RING_SIZE / 2
+  return (
+    <span className="mirror-home__ring" aria-hidden="true">
+      <svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
+        <circle className="mirror-home__ring-track" cx={middle} cy={middle} r={RING_RADIUS} strokeWidth={RING_STROKE} />
+        {arc > 0 && (
+          <circle
+            className="mirror-home__ring-arc"
+            cx={middle}
+            cy={middle}
+            r={RING_RADIUS}
+            strokeWidth={RING_STROKE}
+            stroke={color ?? '#fff'}
+            strokeDasharray={`${RING_LENGTH * arc} ${RING_LENGTH}`}
+            transform={`rotate(-90 ${middle} ${middle})`}
+            data-share={arc}
+          />
+        )}
+      </svg>
+      <i className={`bi bi-${icon}`} />
+    </span>
+  )
+}
+
+type Device = {
+  key: string
+  icon: string
+  name: string
+  /** Main value; `lead` is a small word before it, `trail` after it. */
+  value: string
+  lead?: string
+  trail?: string
+  trailClass?: string
+  share?: number
+  color?: string
+}
+
+function clockOf(iso: string): string {
+  return clock.format(new Date(iso))
+}
+
+function dishwasherDevice(d: NonNullable<DashboardHomeAssistant['dishwasher']>): Device {
+  const base = { key: 'dishwasher', icon: deviceIcons.dishwasher, name: 'Geschirrspüler', color: '#fff' }
+  if (d.state === 'done') return { ...base, value: 'fertig', share: 1 }
+  const share = d.progress !== undefined ? d.progress / 100 : undefined
+  if (d.endsAt) return { ...base, lead: 'fertig', value: clockOf(d.endsAt), share }
+  return { ...base, value: 'läuft', share }
 }
 
 function ovenValue(o: NonNullable<DashboardHomeAssistant['oven']>): string {
@@ -29,74 +77,60 @@ function ovenValue(o: NonNullable<DashboardHomeAssistant['oven']>): string {
   return o.temperature !== undefined ? `${Math.round(o.temperature)}${NBSP}°C` : 'an'
 }
 
-/** The lines above the rooms, in the fixed order: notices, kitchen, doorbell. */
-function rowsOf(data: DashboardHomeAssistant): Row[] {
-  // Notices have no value: their text spans name and value.
-  const rows: Row[] = data.hints.map((hint, index) => ({
-    key: `hint-${index}`,
-    icon: hintIcon(hint.type),
-    text: hint.text,
-    className: `mirror-home__row--level${hint.level}`,
-  }))
-  if (data.dishwasher) rows.push({ key: 'dishwasher', icon: rowIcons.dishwasher, name: 'Geschirrspüler', value: dishwasherValue(data.dishwasher) })
-  if (data.oven) rows.push({ key: 'oven', icon: rowIcons.oven, name: 'Backofen', value: ovenValue(data.oven) })
-  if (data.doorbellAt) rows.push({ key: 'doorbell', icon: rowIcons.doorbell, name: 'Geklingelt', value: `um ${clock.format(new Date(data.doorbellAt))}` })
-  return rows
+/** The device cards in the fixed order: dishwasher, oven, doorbell, hot water. */
+function devicesOf(data: DashboardHomeAssistant): Device[] {
+  const devices: Device[] = []
+  if (data.dishwasher) devices.push(dishwasherDevice(data.dishwasher))
+  if (data.oven) devices.push({ key: 'oven', icon: deviceIcons.oven, name: 'Backofen', value: ovenValue(data.oven) })
+  if (data.doorbellAt) devices.push({ key: 'doorbell', icon: deviceIcons.doorbell, name: 'Geklingelt', lead: 'um', value: clockOf(data.doorbellAt) })
+  const hotWater = data.hotWater
+  if (hotWater?.temperature !== undefined) {
+    devices.push({
+      key: 'hotwater',
+      icon: deviceIcons.hotWater,
+      name: 'Warmwasser',
+      value: `${Math.round(hotWater.temperature)}°`,
+      trail: hotWater.ready ? 'bereit' : 'nicht bereit',
+      trailClass: hotWater.ready ? undefined : 'mirror-home__device-note--warn',
+      share: hotWater.level,
+      color: hotWater.ready ? '#ffa24c' : '#7fc8ff',
+    })
+  }
+  return devices
 }
 
-function Room({ room }: { room: HomeAssistantRoom }) {
-  const badge = roomBadge(room)
-  const dim = badge?.dim ? ' mirror-home__room-temperature--dim' : ''
+function DeviceCard({ device, wide }: { device: Device; wide: boolean }) {
+  let value: ReactNode = device.value
+  if (device.lead) value = <><small>{device.lead}</small> {device.value}</>
+  if (device.trail) value = <>{device.value} <small className={device.trailClass}>{device.trail}</small></>
   return (
-    <li className="mirror-home__room">
-      <span className="mirror-home__room-name">{room.name}</span>
-      <span className={`mirror-home__room-temperature${dim}`}>
-        <strong>{room.current !== undefined ? `${roomTemperature.format(room.current)}°` : '–'}</strong>
-        {room.target !== undefined && <small>{`/ ${targetTemperature.format(room.target)}°`}</small>}
-        {badge?.icon && (
-          <i
-            className={`bi bi-${badge.icon} mirror-home__room-status${badge.alert ? ' mirror-home__room-status--alert' : ''}`}
-            role="img"
-            aria-label={badge.label}
-            title={badge.label}
-          />
-        )}
+    <li className={`mirror-home__device mirror-home__device--${device.key}${wide ? ' mirror-home__device--wide' : ''}`}>
+      <Ring icon={device.icon} share={device.share} color={device.color} />
+      <span className="mirror-home__device-text">
+        <span className="mirror-home__device-name">{device.name}</span>
+        <span className="mirror-home__device-value">{value}</span>
       </span>
-      {badge?.text && <span className="mirror-home__room-note">{badge.text}</span>}
     </li>
   )
 }
 
-// Inner area of the tank symbol that the fill may use.
-const TANK_FILL_HEIGHT = 56
-
-function HotWater({ hotWater }: { hotWater: NonNullable<DashboardHomeAssistant['hotWater']> }) {
-  const clipId = useId()
-  const height = TANK_FILL_HEIGHT * Math.min(1, Math.max(0, hotWater.level ?? 0))
+function Room({ room }: { room: HomeAssistantRoom }) {
+  const badge = roomBadge(room)
+  const note = roomNote(badge, room.target)
+  const kind = badge?.kind
   return (
-    <div className="mirror-home__hotwater">
-      <svg width="36" height="64" viewBox="0 0 36 64" aria-hidden="true" style={{ flex: 'none' }}>
-        <defs>
-          <clipPath id={clipId}>
-            <rect x="4" y="4" width="28" height="56" rx="10" />
-          </clipPath>
-        </defs>
-        <rect x="1.5" y="1.5" width="33" height="61" rx="13" fill="none" stroke="#9e9e9e" strokeWidth="2" />
-        <rect
-          className={`mirror-home__hotwater-level${hotWater.ready ? '' : ' mirror-home__hotwater-level--warn'}`}
-          x="4"
-          width="28"
-          y={4 + TANK_FILL_HEIGHT - height}
-          height={height}
-          clipPath={`url(#${clipId})`}
-        />
-      </svg>
-      <span className="mirror-home__hotwater-temperature">{`${Math.round(hotWater.temperature as number)}°`}</span>
-      <span className="mirror-home__hotwater-stack">
-        <span className="mirror-home__hotwater-name">Warmwasser</span>
-        <span className={`mirror-home__hotwater-state${hotWater.ready ? '' : ' mirror-home__hotwater-state--warn'}`}>{hotWater.ready ? 'bereit' : 'nicht bereit'}</span>
+    <li className={`mirror-home__room${kind ? ` mirror-home__room--${kind}` : ''}`}>
+      <span className="mirror-home__room-top">
+        <span className="mirror-home__room-name">{room.name}</span>
+        {badge?.icon && (
+          <i className={`bi bi-${badge.icon} mirror-home__room-status mirror-home__room-status--${badge.kind}`} role="img" aria-label={badge.label} title={badge.label} />
+        )}
       </span>
-    </div>
+      <span className={`mirror-home__room-temperature${badge?.dim ? ' mirror-home__room-temperature--dim' : ''}`}>
+        {room.current !== undefined ? `${roomTemperature.format(room.current)}°` : '–'}
+      </span>
+      {note && <span className={`mirror-home__room-note${kind ? ` mirror-home__room-note--${kind}` : ''}`}>{note}</span>}
+    </li>
   )
 }
 
@@ -130,35 +164,35 @@ export function HomeAssistantWidget() {
     )
   }
   if (!data.updatedAt) return null
-  const rows = rowsOf(data)
+  const devices = devicesOf(data)
   // Even columns: four rooms as 2 x 2, otherwise three across.
   const columns = data.rooms.length === 4 ? 2 : 3
-  const hotWater = data.hotWater?.temperature !== undefined ? data.hotWater : undefined
-  if (rows.length === 0 && data.rooms.length === 0 && !hotWater) return null
+  if (data.hints.length === 0 && devices.length === 0 && data.rooms.length === 0) return null
   return (
     <aside className="mirror-home" aria-label="Zuhause">
       <Title />
-      {rows.length > 0 && (
-        <ul className="mirror-home__rows">
-          {rows.map((row) => (
-            <li key={row.key} className={`mirror-home__row${row.className ? ` ${row.className}` : ''}`}>
-              <span className="mirror-home__symbol">
-                <i className={`bi bi-${row.icon}`} aria-hidden="true" />
-              </span>
-              {row.text !== undefined ? (
-                <span className="mirror-home__text mirror-home__text--wide">{row.text}</span>
-              ) : (
-                <>
-                  <span className="mirror-home__name">{row.name}</span>
-                  <span className="mirror-home__value">{row.value}</span>
-                </>
-              )}
+      {data.hints.length > 0 && (
+        <ul className="mirror-home__hints">
+          {data.hints.map((hint, index) => (
+            <li key={`hint-${index}`} className={`mirror-home__hint mirror-home__hint--level${hint.level}`}>
+              <i className={`bi bi-${hintIcon(hint.type)}`} aria-hidden="true" />
+              <span>{hint.text}</span>
             </li>
           ))}
         </ul>
       )}
+      {devices.length > 0 && (
+        <ul className="mirror-home__devices">
+          {devices.map((device, index) => (
+            <DeviceCard key={device.key} device={device} wide={devices.length % 2 === 1 && index === devices.length - 1} />
+          ))}
+        </ul>
+      )}
       {data.rooms.length > 0 && data.heating?.presence === 'away' && (
-        <p className="mirror-home__setback">Abgesenkt – niemand zuhause</p>
+        <p className="mirror-home__setback">
+          <i className="bi bi-house-slash" aria-hidden="true" />
+          Abgesenkt – niemand zuhause
+        </p>
       )}
       {data.rooms.length > 0 && (
         <ul
@@ -171,7 +205,6 @@ export function HomeAssistantWidget() {
           ))}
         </ul>
       )}
-      {hotWater && <HotWater hotWater={hotWater} />}
     </aside>
   )
 }

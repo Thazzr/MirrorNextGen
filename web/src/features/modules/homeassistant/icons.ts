@@ -20,8 +20,9 @@ export function hintIcon(type: string): string {
   return Object.hasOwn(hintIcons, type) ? hintIcons[type] : neutralHintIcon
 }
 
-export const rowIcons = {
+export const deviceIcons = {
   dishwasher: 'water',
   oven: 'thermometer-high',
   doorbell: 'bell',
+  hotWater: 'droplet-half',
 } as const
