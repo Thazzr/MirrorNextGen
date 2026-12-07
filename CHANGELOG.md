@@ -23,11 +23,14 @@ automatisch mit [git-cliff](https://git-cliff.org) aus den Commit-Messages gener
 - **homeassistant**: Warmwasser als Speicher mit Füllstand
 - **music**: Eine Wiedergabe quer mit Cover links und Text rechts
 - **homeassistant**: Änderungen aus Home Assistant live per WebSocket
+- **homeassistant**: Zuhause als Kacheln mit Geräte-Ringen und Raum-Status
+- **music**: Ambient-Karten mit Cover-Hintergrund, Album und Restzeit
 
 ### Changed
 
 - Gestaltung des Widgets „Zuhause“ in Projektregeln und README
 - Musik, Skalierung und schnelle Übernahme dokumentiert
+- Zuhause-Kacheln und Musik-Karten beschreiben
 
 ### Fixed
 
